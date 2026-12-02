@@ -33,6 +33,7 @@
   "exclude": [
   "node_modules",
   "supabase/functions/**",
-  "tests/integration/**"
+  "tests/integration/**",
+  "tests/identity-registry/**"
 ]
 }

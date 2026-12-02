@@ -15,6 +15,7 @@ const eslintConfig = defineConfig([
     // Edge Functions are checked separately with Deno.
     "supabase/functions/**",
     "tests/integration/**",
+    "tests/identity-registry/**",
   ]),
 ]);
 

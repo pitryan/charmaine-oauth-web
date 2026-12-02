@@ -3,6 +3,10 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 Pengujian Charmaine MCP: [unit test Deno](supabase/functions/charmaine-mcp/README.md)
 dan [integrasi OAuth/RLS lokal dengan dua akun sintetis](tests/integration/README.md).
 
+Step 2 multi-persona: [identity registry](docs/IDENTITY_REGISTRY.md) menambahkan
+identitas Syzeline/Cryavelle secara terpisah. [Freeze legacy](docs/LEGACY_MEMORY_FREEZE.md)
+tetap berlaku; migration ini belum diterapkan ke production.
+
 Perubahan pada branch fitur menambahkan pembacaan memori, pembuatan memori
 `draft`, dan promosi draft menjadi `canon`. Fitur tulis baru tersedia setelah
 policy produksi di `supabase/migrations/` diterapkan dan Edge Function terkait
