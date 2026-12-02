@@ -51,4 +51,6 @@ menggantikannya.
 
 Workflow `.github/workflows/identity-registry.yml` menjalankan empat pemeriksaan
 di atas ketika migration, rollback, atau fixture terkait berubah. Workflow tidak
-menerapkan migration ke database mana pun di luar proses test.
+menerapkan migration ke database mana pun di luar proses test. Suite
+shared_events menguji migration/rollback Step 3, validasi, akses, dependency
+protection, serta snapshot legacy dan identitas.
