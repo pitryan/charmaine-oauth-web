@@ -1,6 +1,6 @@
 # Multi-persona migration tests
 
-Suite ini mengeksekusi file migration dan rollback Step 2–4 yang sebenarnya
+Suite ini mengeksekusi file migration dan rollback Step 2–5 yang sebenarnya
 menggunakan PostgreSQL dalam memori melalui PGlite **0.6.1**. Tidak diperlukan
 Docker, Supabase CLI, akun, `.env`, URL database, atau kredensial production.
 PGlite dipasang hanya sebagai dependency pengujian, bukan dependency aplikasi.
@@ -91,3 +91,20 @@ provenance semantik, atau jaminan persona isolation di model/API yang belum ada.
 
 Workflow yang sama juga menjalankan check/test/lint/fmt MCP legacy sebagai
 regression gate ketika perubahan multi-persona memicu CI; tidak ada deployment.
+
+## Caller identity dan visibility — Step 5
+
+`persona_access_boundary_test.ts` mengeksekusi migration/rollback Step 5 dengan
+fixture akses sintetis. Cakupan: mapping ChatGPT/Antigravity ke Syzeline dan
+Gemini ke Cryavelle; input prompt/metadata tidak memilih persona; client tidak
+dikenal ditolak; private perception dua arah; explicit share dan revoke; label
+owner, reader, dan sumber event; isolasi issuer/account; integrity constraints;
+penolakan role API; rollback data/config/dependency guard; serta snapshot utuh
+legacy dan Step 2–4. Hanya incoming FK triggers baru yang dikecualikan dari
+perbandingan metadata induk; tidak ada trigger/dependensi baru pada legacy.
+
+Auth context disimulasikan sebagai administrator dalam database sekali pakai.
+Tes ini **tidak** memverifikasi signature JWT atau integrasi gateway. Semua
+helper masih tertutup untuk API roles; tidak ada production read/write path.
+Kontrak dan batas integrasinya dijelaskan di
+[`PERSONA_ACCESS_BOUNDARY.md`](../../docs/PERSONA_ACCESS_BOUNDARY.md).
