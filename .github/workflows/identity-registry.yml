@@ -1,4 +1,4 @@
-name: Identity registry migration checks
+name: Multi-persona migration checks
 
 on:
   pull_request:
@@ -40,4 +40,20 @@ jobs:
       - run: deno task fmt
       # PostgreSQL runs in memory. No hosted credentials, network access during
       # tests, linked Supabase project, database push, or deployment is used.
+      - run: deno task test
+
+  legacy-mcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: supabase/functions/charmaine-mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.8
+      - run: deno task check
+      - run: deno task lint
+      - run: deno task fmt
       - run: deno task test

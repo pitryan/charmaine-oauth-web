@@ -8,7 +8,7 @@ The identity registry and existing MCP/OAuth behavior remain unchanged.
 
 ## Contract
 
-- `event_id`: generated UUID primary key; stable reference for future perceptions.
+- `event_id`: generated UUID primary key; stable reference for persona perceptions.
 - `factual_core`: required trimmed factual account, 1–10000 characters. Keep
   personal interpretation, emotion, and first-person persona memories out of it.
   SQL validates shape, not factual truth; an administrator reviews content.
@@ -21,18 +21,21 @@ The identity registry and existing MCP/OAuth behavior remain unchanged.
 - `canon_status`: draft by default, or canon after administrator review.
 - `created_at`: insertion timestamp, distinct from the event date.
 
-There are no seeded events or imports. A shared fact is stored once and may later
-be referenced by multiple perceptions; semantic deduplication is a review task,
-not a uniqueness constraint on prose. Participation does not mean awareness.
+There are no seeded events or imports. A shared fact is stored once and can be
+referenced by multiple [persona perceptions](PERSONA_PERCEPTIONS.md); semantic
+deduplication is a review task, not a uniqueness constraint on prose.
+Participation does not mean awareness. Step 4 lets Syzeline and Cryavelle hold
+different interpretations of one event without duplicating its factual account.
 
 ## Access and scope
 
 Only the database owner/administrator manages this foundation. RLS has no policies
 and all grants to PUBLIC, anon, authenticated, and service_role are revoked.
 There are no client tools, default persona, visibility grants, owner inference,
-or links to legacy records. Caller routing, visibility, persona perceptions, and
-reviewed canon promotion through an API remain later steps. Do not expose this
-table until ownership and visibility have been designed and tested together.
+or links to legacy records. Step 4 adds administrator-only persona perceptions.
+Caller routing, visibility, and reviewed canon promotion through an API remain
+later steps. Do not expose this table until ownership and visibility have been
+designed and tested together.
 
 ## Apply and verify
 
@@ -43,7 +46,7 @@ apply. Do not silently reuse or overwrite a preexisting table.
 
 The shared-events test in `tests/identity-registry/` runs the actual SQL in
 PGlite with synthetic legacy rows and auth stubs. Use the existing Deno 2.9.8
-check/test/lint/fmt commands in that directory. CI runs both suites. This is
+check/test/lint/fmt commands in that directory. CI runs the Step 2–4 suites. This is
 not verification of production data, OAuth HTTP, or hosted Supabase deployment.
 
 ## Rollback
@@ -52,7 +55,8 @@ not verification of production data, OAuth HTTP, or hosted Supabase deployment.
    survive rollback; dropping the table permanently removes all its events.
 2. As owner, execute `supabase/rollbacks/20261202010000_shared_events.sql`.
    It is outside forward migrations and uses a transaction and RESTRICT.
-3. If a future perception FK/view depends on this table, rollback fails. Issue
+3. If a perception FK/view depends on this table, rollback fails. Step 4 now
+   introduces this dependency even when its perception table is empty. Issue
    ROLLBACK, review/reverse the dependent step first; never substitute CASCADE.
 4. Verify shared_events is absent while registry and legacy rows/schema/policies/
    grants/functions are unchanged. No legacy restoration is required.

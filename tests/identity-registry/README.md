@@ -1,6 +1,6 @@
-# Identity registry migration tests
+# Multi-persona migration tests
 
-Suite ini mengeksekusi file migration dan rollback Step 2 yang sebenarnya
+Suite ini mengeksekusi file migration dan rollback Step 2–4 yang sebenarnya
 menggunakan PostgreSQL dalam memori melalui PGlite **0.6.1**. Tidak diperlukan
 Docker, Supabase CLI, akun, `.env`, URL database, atau kredensial production.
 PGlite dipasang hanya sebagai dependency pengujian, bukan dependency aplikasi.
@@ -54,3 +54,40 @@ di atas ketika migration, rollback, atau fixture terkait berubah. Workflow tidak
 menerapkan migration ke database mana pun di luar proses test. Suite
 shared_events menguji migration/rollback Step 3, validasi, akses, dependency
 protection, serta snapshot legacy dan identitas.
+
+## Persona perceptions — Step 4
+
+Suite `persona_perceptions_test.ts` memakai migration dan rollback yang sama
+dengan artefak review. Cakupannya meliputi:
+
+- Dua persona memiliki interpretasi berbeda atas satu event, dengan satu row
+  maksimum per pasangan event–persona, mencakup status draft maupun canon.
+- FK event/identitas, nilai wajib, batas isi, status, serta atribusi yang tidak
+  dapat diganti lewat update. Membaca event yang sama tidak mengubah pemilik
+  persepsi.
+- Status default draft dan keputusan canon yang independen dari event maupun
+  persepsi persona lain.
+- Snapshot row/kolom/grant/policy/index dan trigger asli legacy, registry, serta
+  shared events tetap sama; fungsi yang sudah ada juga tetap sama. FK Step 4
+  menambahkan internal integrity trigger pada dua tabel induk, tanpa perubahan
+  data atau kontrak akses. Tidak ada dependensi baru pada legacy.
+- Akses API/PUBLIC/service role ditolak, RLS tanpa policy, dan apply ulang gagal
+  tanpa menimpa data.
+- Rollback menolak tabel berisi data dan dependensi, serta berhasil setelah
+  penghapusan data/dependensi yang disengaja. Rollback Step 2/3 juga terhalang
+  FK perception. Reapply menghasilkan tabel kosong tanpa mengubah store
+  sebelumnya.
+
+Fixture `fixtures/persona_perceptions.sql` hanya untuk database lokal sekali
+pakai. Contoh Electronic City SCBD, 29 November 2026, bersifat sintetis dan
+belum diverifikasi, bukan seed production atau penyalinan legacy. Satu event
+memiliki perception Syzeline dan Cryavelle yang berbeda, keduanya draft. Lihat
+[`docs/PERSONA_PERCEPTIONS.md`](../../docs/PERSONA_PERCEPTIONS.md) untuk schema,
+query contoh, batas grounding, rollback, dan hal yang sengaja ditunda.
+
+Step 4 hanya mendukung grounding ke `shared_event_id`; konteks tambahan belum
+didukung. Test membuktikan atribusi/integritas SQL, bukan kebenaran isi prosa,
+provenance semantik, atau jaminan persona isolation di model/API yang belum ada.
+
+Workflow yang sama juga menjalankan check/test/lint/fmt MCP legacy sebagai
+regression gate ketika perubahan multi-persona memicu CI; tidak ada deployment.

@@ -9,8 +9,8 @@
   },
   "compilerOptions": { "strict": true },
   "tasks": {
-    "check": "deno check identity_registry_test.ts shared_events_test.ts",
-    "test": "deno test --allow-read --deny-net --deny-env --deny-write --deny-run identity_registry_test.ts shared_events_test.ts",
+    "check": "deno check identity_registry_test.ts shared_events_test.ts persona_perceptions_test.ts",
+    "test": "deno test --allow-read --deny-net --deny-env --deny-write --deny-run identity_registry_test.ts shared_events_test.ts persona_perceptions_test.ts",
     "lint": "deno lint",
     "fmt": "deno fmt --check"
   }
