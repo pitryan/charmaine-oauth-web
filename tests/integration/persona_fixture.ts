@@ -64,7 +64,13 @@ export async function bootstrapPersonaFixture(
     occurred_on: "2026-11-29",
     location: "Electronic City SCBD",
     participants: ["Pitryan"],
-  }, { event_id: b, factual_core: "Synthetic account B private event" }]);
+  }, {
+    event_id: b,
+    factual_core: "Synthetic account B private event",
+    occurred_on: null,
+    location: null,
+    participants: [],
+  }]);
   await insert("persona_perceptions", [
     {
       perception_id: "50000000-0000-4000-8000-000000000001",
