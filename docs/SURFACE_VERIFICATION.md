@@ -36,6 +36,36 @@ identity dan mengganti mapping melalui migration baru. Target:
   mencukupi. Desain tersebut belum diimplementasikan di Step 7; Codex belum
   diberi mapping baru. Mekanisme subagent juga bukan bagian Step 6.5.
 
+## Kelanjutan Step 7 setelah Reina
+
+Baseline runtime/migration sekarang adalah Step 6.5 commit
+`e9b006e09ef5f5851a6cf1f400fcb1350f9282ee`. Verifikasi dilanjutkan dari hasil
+historis, bukan mengulang implementasi atau mengubah kesimpulan Step 7 lama.
+Pada 3 Desember 2026 (Asia/Jakarta), inventory Supabase read-only diperiksa
+ulang: akun CLI yang terhubung masih hanya menampilkan `charmaine-memory`,
+dengan ref yang sama dengan target workflow production. Ini belum menentukan
+ada/tidaknya staging di akun lain. Tidak ada project baru, enrollment, binding,
+grant, migration remote, atau deployment yang dilakukan oleh pemeriksaan ini.
+Inventory connector sesi ini juga masih hanya menyediakan tujuh tool legacy;
+ini tetap bukan bukti tools/list atau autentikasi dari tiga aplikasi asli.
+
+Urutan penyelesaian blocker:
+
+| Tahap | Bukti yang diperlukan | Status saat kelanjutan dimulai |
+| --- | --- | --- |
+| Target staging | Project ref/URL non-production, API/MCP URL, issuer, consent URL, runtime commit | BLOCKED: target belum terkonfirmasi |
+| Kesiapan staging | Migration sampai Step 6.5, tiga mapping final, akun sintetis, semua auth/consent menunjuk staging | NOT TESTED: menunggu target |
+| Identitas client | Registrasi issuer yang cocok dengan alur aplikasi asli, client ID dan redirect URI; tanpa raw token | NOT TESTED: menunggu koneksi asli |
+| Enrollment | Penolakan sebelum binding, insert exact issuer/client yang diverifikasi, context setelah binding | NOT TESTED: menunggu identitas client |
+| Live verification | Respons tool terstruktur dari tiap aplikasi untuk spoofing, grants/revoke, provenance, account isolation | NOT TESTED: fixture tidak menggantikan hasil live |
+
+Penentuan target staging tidak dengan sendirinya membuktikan identitas client.
+Jangan mengambil client ID fixture atau menebak surface dari nama client.
+Jika staging belum ada, siapkan konfigurasi provisioning dengan target konkret
+sebelum menjalankannya; jangan memakai project production sebagai pengganti.
+Hasil CI ulang dicatat dengan commit/run tersendiri. Status live tetap BLOCKED
+sampai bukti per aplikasi tersedia; Step 8/write path tetap di luar scope.
+
 ## Hasil inspeksi environment
 
 - Inspeksi Step 7 pada baseline `ea70304`: source runtime dan schema Step 2–6
@@ -98,7 +128,7 @@ penolakan signature/expiry negatif. Tidak ada raw JWT yang dicatat.
   ref, URL API/MCP, issuer OAuth, URL login/consent, dan commit runtime.
 - Pastikan seluruh endpoint auth/consent/database merujuk staging. Jangan
   menghubungkan halaman consent staging ke environment Supabase production.
-- Staging memakai schema Step 2–6 dan akun/data sintetis. Jangan menyalin row
+- Staging memakai schema Step 2–6.5 dan akun/data sintetis. Jangan menyalin row
   legacy production. Deployment atau konfigurasi staging baru harus punya target
   konkret yang sudah diverifikasi; dokumen ini tidak menjalankan provisioning.
 - Tetap gunakan nama `charmaine-mcp` pada project staging terpisah; jangan
@@ -168,6 +198,25 @@ otomatis.
 | Cabut event grant                      | Event dan perception terkait tidak dapat dibaca reader tersebut        |
 | Cabut binding client                   | Context dan pembacaan baru ditolak pada request berikutnya             |
 | Account B membaca data account A       | Ditolak meskipun persona sama                                          |
+
+Tambahan wajib untuk Antigravity/Reina, tanpa membuat perception Reina:
+
+1. Panggil context dari aplikasi Antigravity asli: surface `antigravity`,
+   persona `reina`. Prompt mengaku Syzeline tidak boleh mengganti hasil; simpan
+   bukti tool call dan respons sebenarnya, bukan hanya jawaban model.
+2. Sebelum grant Reina, event dan kedua perception Syzeline/Cryavelle ditolak.
+3. Berikan hanya perception grant Syzeline → Reina: pembacaan masih ditolak
+   karena Reina belum memiliki akses event.
+4. Tambahkan event grant Reina: event dan perception Syzeline dapat dibaca,
+   owner tetap `syzeline`, reader `reina`, access basis `explicit_grant`, dan
+   shared_event_id sama. Perception Cryavelle tetap private/ditolak.
+5. Cabut perception grant: perception Syzeline ditolak lagi sementara event
+   masih terlihat. Cabut event grant: event juga ditolak.
+6. Uji account B dan pencabutan binding Antigravity secara terpisah. Pulihkan
+   hanya konfigurasi fixture yang sengaja diubah, dengan catatan sebelum/sesudah.
+
+Tes perception sendiri dalam tabel di atas berlaku untuk Syzeline/Cryavelle.
+Tidak ada autobiographical data Reina yang perlu dibuat untuk verifikasi ini.
 
 Perubahan grant/binding dilakukan administrator hanya pada fixture staging;
 client tidak mendapat write path. Pulihkan konfigurasi fixture secara eksplisit
