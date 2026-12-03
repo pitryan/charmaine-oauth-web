@@ -57,3 +57,4 @@ jobs:
       - run: deno task lint
       - run: deno task fmt
       - run: deno task test
+      - run: deno task test:auth

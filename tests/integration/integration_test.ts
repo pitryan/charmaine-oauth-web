@@ -295,9 +295,12 @@ Deno.test("real local OAuth, MCP and two-user RLS", async (t) => {
             "correct_memory",
             "create_memory",
             "delete_memory",
+            "get_persona_context",
             "list_memories",
             "ping",
             "promote_memory",
+            "read_persona_perception",
+            "read_shared_event",
             "search_memories",
           ],
         );

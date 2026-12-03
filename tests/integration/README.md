@@ -51,9 +51,9 @@ Subprocess memakai environment terbatas dan `SUPABASE_HOME` terpisah. Token
 hosted dan konfigurasi Supabase dari environment tidak diteruskan. Runner
 membaca status lokal dalam memori, membuat akun A/B melalui Auth Admin API
 lokal, lalu memasukkan fixture melalui REST dengan service-role hanya saat
-bootstrap. Output status berisi kredensial tidak dicetak.
+bootstrap legacy. Output status berisi kredensial tidak dicetak.
 
-Proses assertion hanya menerima URL lokal, publishable key, dan akun uji.
+Proses assertion legacy hanya menerima URL lokal, publishable key, dan akun uji.
 Service-role dan private signing key tidak diteruskan. Token pengguna diperoleh
 melalui OAuth authorization-code dengan PKCE; akses file dan subprocess ditolak
 saat assertion. `verify_jwt = false` pada gateway lokal membiarkan discovery
@@ -106,12 +106,12 @@ service-role hanya dipakai untuk bootstrap fixture lokal.
 
 ## Cakupan verifikasi
 
-Suite menguji HTTP OAuth/consent, kelima tool MCP, filter, pagination, exact
-total, idempotensi create, promosi draft ke canon, dan isolasi RLS dua pengguna.
-Tidak menjalankan browser Next.js atau klien ChatGPT, tidak membuktikan kesamaan
-konfigurasi produksi, dan bukan audit keamanan menyeluruh. Pencabutan grant
-tidak harus langsung membatalkan JWT yang belum kedaluwarsa pada verifier JWKS;
-jangan mengasumsikan introspeksi sesi.
+Suite legacy menguji HTTP OAuth/consent, ketujuh tool MCP legacy, filter,
+pagination, exact total, idempotensi create, promosi draft ke canon, dan isolasi
+RLS dua pengguna. Tidak menjalankan browser Next.js atau klien ChatGPT, tidak
+membuktikan kesamaan konfigurasi produksi, dan bukan audit keamanan menyeluruh.
+Pencabutan grant tidak harus langsung membatalkan JWT yang belum kedaluwarsa
+pada verifier JWKS; jangan mengasumsikan introspeksi sesi.
 
 Workflow `.github/workflows/charmaine-integration.yml` menjalankan stack
 container sementara di GitHub Actions tanpa secret hosted atau deployment. Host
@@ -122,3 +122,29 @@ Pemeriksaan manual terpisah pada lingkungan uji masih diperlukan untuk tampilan
 login/consent dan navigasi callback Next.js di browser, serta koneksi dan
 pemilihan tool dalam percakapan ChatGPT. Pengujian itu tidak dijalankan oleh
 task ini. Tidak ada perintah link, push database, atau deployment dalam runner.
+
+## Step 6 runtime multi-persona
+
+Runner juga menyalin migration Step 2–6 dari root repository dan menjalankan
+`persona_runtime_test.ts` setelah suite legacy. Empat client OAuth baru dibuat;
+hanya tiga yang didaftarkan ke binding fixture. Dua akun menguji isolasi
+account. POC Electronic City SCBD 29 November 2026 memakai satu event dan dua
+perception draft berbeda; sharing dan revocation diuji dengan token pengguna
+yang sama.
+
+Proses assertion persona terpisah menerima service-role lokal sementara untuk
+controller fixture, snapshot, serta perubahan grant/binding. Private signing key
+tidak diteruskan; token negatif ditandatangani bootstrap dengan key lokal run.
+Migration controller `20261202050000_local_persona_fixture_admin.sql` hanya ada
+di folder pengujian ini, tidak boleh dipindah ke migration production. Actor MCP
+dan direct REST memakai token OAuth pengguna. Suite legacy tetap tidak menerima
+service-role. Akses jaringan assertion tetap hanya loopback, file/subprocess
+ditolak.
+
+Tes memeriksa signature/expiry, audience/issuer/client yang salah, spoof body
+dan header, private perception dua arah, grant/revoke, owner/provenance, akses
+lintas account, penolakan akses tabel/write, serta snapshot source dan legacy
+tetap sama. Kontrak serta batas bukti ada di
+[Step 6](../../docs/PERSONA_RUNTIME_READS.md). CI branch menjalankan seluruh
+stack sementara; tidak menjalankan deployment atau memverifikasi klien platform
+asli.

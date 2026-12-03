@@ -14,6 +14,7 @@ import { deleteMemory, deleteMemorySchema } from "./delete_memory.ts";
 import { listMemories, listMemoriesSchema } from "./list_memories.ts";
 import { promoteMemory, promoteMemorySchema } from "./promote_memory.ts";
 import { searchMemories, searchMemoriesSchema } from "./search_memories.ts";
+import { registerPersonaReadTools } from "./persona_tools.ts";
 
 Deno.serve(
   pipeline(
@@ -21,7 +22,7 @@ Deno.serve(
       withOAuthProtectedResource(),
       withSupabase({ auth: "user" }),
     ],
-    async (req, { supabase }) => {
+    async (req, { supabase, jwtClaims }) => {
       const handler = createMcpHandler(() => {
         const server = new McpServer({
           name: "charmaine-mcp",
@@ -149,6 +150,7 @@ Deno.serve(
           (args) => deleteMemory(supabase, args),
         );
 
+        registerPersonaReadTools(server, { supabase, jwtClaims });
         return server;
       });
 

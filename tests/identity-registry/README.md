@@ -1,6 +1,6 @@
 # Multi-persona migration tests
 
-Suite ini mengeksekusi file migration dan rollback Step 2–5 yang sebenarnya
+Suite ini mengeksekusi file migration dan rollback Step 2–6 yang sebenarnya
 menggunakan PostgreSQL dalam memori melalui PGlite **0.6.1**. Tidak diperlukan
 Docker, Supabase CLI, akun, `.env`, URL database, atau kredensial production.
 PGlite dipasang hanya sebagai dependency pengujian, bukan dependency aplikasi.
@@ -108,3 +108,13 @@ Tes ini **tidak** memverifikasi signature JWT atau integrasi gateway. Semua
 helper masih tertutup untuk API roles; tidak ada production read/write path.
 Kontrak dan batas integrasinya dijelaskan di
 [`PERSONA_ACCESS_BOUNDARY.md`](../../docs/PERSONA_ACCESS_BOUNDARY.md).
+
+## Runtime read-only — Step 6
+
+`persona_runtime_reads_test.ts` menguji tiga RPC baru sebagai role
+authenticated, tanpa hak akses tabel langsung. Snapshot seluruh store dan
+definisi Step 2–5 harus identik; validasi klaim, private reads, explicit
+sharing, revoke, isolasi akun, dan rollback RESTRICT diuji. Helper Step 5 tetap
+tertutup untuk API. Auth dalam suite SQL ini masih disimulasikan. Tes signature
+dan integrasi OAuth nyata terpisah dijelaskan di
+[`PERSONA_RUNTIME_READS.md`](../../docs/PERSONA_RUNTIME_READS.md).

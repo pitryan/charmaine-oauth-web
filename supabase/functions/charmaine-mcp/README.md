@@ -4,6 +4,15 @@ Edge Function Deno untuk `ping`, `search_memories`, `list_memories`,
 `create_memory`, `promote_memory`, `correct_memory`, dan `delete_memory`.
 Website persetujuan OAuth tetap menggunakan Next.js di root repository.
 
+Branch multi-persona menambahkan tiga tool read-only: `get_persona_context`,
+`read_shared_event`, dan `read_persona_perception`. Kontrak auth, visibility,
+owner/provenance, rollback, dan batas rollout ada di
+[Step 6 runtime reads](../../../docs/PERSONA_RUNTIME_READS.md). Tool legacy
+tetap kompatibel. Tidak ada write multi-persona atau deployment dari pekerjaan
+Step 6. Jalankan juga `deno task test:auth` dari folder ini untuk verifier
+middleware dengan signing key/JWKS sintetis dan akses environment terbatas pada
+kebutuhan tes.
+
 Aturan tentang jenis memori, pemisahan fakta dari sudut pandang Syzeline,
 promosi canon, koreksi, dan penghapusan permanen berada di
 [Memory Contract v2](MEMORY_CONTRACT.md). Pembuatan baru hanya menerima `event`,

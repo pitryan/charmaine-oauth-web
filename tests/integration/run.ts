@@ -1,6 +1,7 @@
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeMemories } from "./fixtures.ts";
+import { bootstrapPersonaFixture } from "./persona_fixture.ts";
 import {
   API_URL,
   assertLocalDockerEndpoint,
@@ -134,6 +135,33 @@ async function writeProject(workdir: string, projectId: string) {
     ),
     join(supabase, "migrations", "00000000000000_local_test_schema.sql"),
   );
+  for (
+    const name of [
+      "20261202000000_persona_identities.sql",
+      "20261202010000_shared_events.sql",
+      "20261202020000_persona_perceptions.sql",
+      "20261202030000_persona_access_boundary.sql",
+      "20261202040000_persona_runtime_reads.sql",
+    ]
+  ) {
+    await Deno.copyFile(
+      join(repository, "supabase", "migrations", name),
+      join(supabase, "migrations", name),
+    );
+  }
+  await Deno.copyFile(
+    join(
+      root,
+      "supabase",
+      "migrations",
+      "20261202050000_local_persona_fixture_admin.sql",
+    ),
+    join(
+      supabase,
+      "migrations",
+      "20261202050000_local_persona_fixture_admin.sql",
+    ),
+  );
   // Test the checked-out implementation, not a reimplementation or mock server.
   for (
     const file of [
@@ -147,6 +175,8 @@ async function writeProject(workdir: string, projectId: string) {
       "memory_semantics.ts",
       "promote_memory.ts",
       "search_memories.ts",
+      "persona_reads.ts",
+      "persona_tools.ts",
       "deno.json",
       "deno.lock",
     ]
@@ -162,11 +192,12 @@ async function writeProject(workdir: string, projectId: string) {
     ["sign", "verify"],
   );
   const jwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
+  const kid = crypto.randomUUID();
   await Deno.writeTextFile(
     join(supabase, "signing_keys.json"),
     JSON.stringify([{
       ...jwk,
-      kid: crypto.randomUUID(),
+      kid,
       alg: "ES256",
       use: "sig",
       key_ops: ["sign", "verify"],
@@ -174,6 +205,7 @@ async function writeProject(workdir: string, projectId: string) {
     }]),
     { mode: 0o600 },
   );
+  return { pair, kid };
 }
 
 async function bootstrap(status: Record<string, string>) {
@@ -259,7 +291,7 @@ async function main() {
   let started = false;
   let stopped = false;
   try {
-    await writeProject(workdir, projectId);
+    const signing = await writeProject(workdir, projectId);
     console.log(
       "Starting an isolated local Supabase stack with synthetic schema...",
     );
@@ -300,6 +332,40 @@ async function main() {
     }).spawn();
     if (!(await child.status).success) {
       throw new Error("Local OAuth/RLS integration assertions failed");
+    }
+    // Separate process: the legacy suite never receives the fixture admin key.
+    // This is a freshly generated local key, restricted to the loopback stack.
+    const runtimeFixture = await bootstrapPersonaFixture(
+      config,
+      status.SERVICE_ROLE_KEY ?? status.SECRET_KEY,
+      signing,
+    );
+    console.log("Running real OAuth/PostgREST/MCP persona read scenarios...");
+    const runtime = new Deno.Command("deno", {
+      args: [
+        "test",
+        "--config",
+        join(root, "deno.json"),
+        "--allow-env=CHARMAINE_LOCAL_TEST_CONFIG,CHARMAINE_RUNTIME_FIXTURE",
+        "--allow-net=127.0.0.1:55431",
+        "--deny-read",
+        "--deny-write",
+        "--deny-run",
+        join(root, "persona_runtime_test.ts"),
+      ],
+      cwd: root,
+      env: {
+        ...env,
+        CHARMAINE_LOCAL_TEST_CONFIG: JSON.stringify(config),
+        CHARMAINE_RUNTIME_FIXTURE: JSON.stringify(runtimeFixture),
+      },
+      clearEnv: true,
+      stdin: "null",
+      stdout: "inherit",
+      stderr: "inherit",
+    }).spawn();
+    if (!(await runtime.status).success) {
+      throw new Error("Local persona runtime integration assertions failed");
     }
   } finally {
     if (started) {

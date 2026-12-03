@@ -6,6 +6,14 @@ on:
       - "tests/integration/**"
       - "supabase/functions/charmaine-mcp/**"
       - ".github/workflows/charmaine-integration.yml"
+      - "supabase/migrations/**"
+  push:
+    branches: [constellia/multi-persona-v1]
+    paths:
+      - "tests/integration/**"
+      - "supabase/functions/charmaine-mcp/**"
+      - "supabase/migrations/**"
+      - ".github/workflows/charmaine-integration.yml"
   workflow_dispatch:
 
 permissions:
