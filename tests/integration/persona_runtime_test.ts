@@ -112,7 +112,7 @@ Deno.test("real OAuth to MCP to PostgREST persona read integration", async (t) =
       for (
         const [surface, persona] of [["chatgpt", "syzeline"], [
           "antigravity",
-          "syzeline",
+          "reina",
         ], ["gemini", "cryavelle"]] as const
       ) {
         const { client } = await session(surface);
@@ -163,10 +163,9 @@ Deno.test("real OAuth to MCP to PostgREST persona read integration", async (t) =
     },
   );
   await t.step(
-    "body prompt metadata and headers cannot spoof any Step 5-6 baseline fixture surface",
+    "body prompt metadata and headers cannot spoof the final three persona mappings",
     async () => {
-      // Preserve the audited Step 5-6 baseline. Antigravity's planned third
-      // persona is not enrolled here or claimed to be live-verified.
+      // OAuth clients are local fixtures, not real platform enrollments.
       for (
         const [surface, target, expected] of [
           [
@@ -177,8 +176,8 @@ Deno.test("real OAuth to MCP to PostgREST persona read integration", async (t) =
           ["chatgpt", "cryavelle", "syzeline"],
           [
             "antigravity",
-            "cryavelle",
             "syzeline",
+            "reina",
           ],
         ] as const
       ) {
@@ -240,7 +239,6 @@ Deno.test("real OAuth to MCP to PostgREST persona read integration", async (t) =
         const [surface, own, hidden, persona] of [
           ["gemini", cryId, syzId, "cryavelle"],
           ["chatgpt", syzId, cryId, "syzeline"],
-          ["antigravity", syzId, cryId, "syzeline"],
         ] as const
       ) {
         const { client } = await session(surface);
@@ -273,6 +271,117 @@ Deno.test("real OAuth to MCP to PostgREST persona read integration", async (t) =
         assert.equal(denied.isError, true);
         assert.deepEqual(denied, missing);
       }
+    },
+  );
+  await t.step(
+    "Reina inherits no event or perception access; explicit grants retain original owners",
+    async () => {
+      const identities = await admin("persona_identities?persona_id=eq.reina");
+      assert.deepEqual(identities, [{
+        persona_id: "reina",
+        display_name: "Reina Kirana",
+      }]);
+      assert.deepEqual(
+        await admin("persona_perceptions?persona_id=eq.reina"),
+        [],
+      );
+      const { client } = await session("antigravity");
+      const denyPerceptions = async () => {
+        for (const id of [syzId, cryId]) {
+          assert.equal(
+            (await client.toolResult("read_persona_perception", {
+              perception_id: id,
+            })).isError,
+            true,
+          );
+        }
+      };
+      assert.equal(
+        (await client.toolResult("read_shared_event", { event_id: eventId }))
+          .isError,
+        true,
+      );
+      await denyPerceptions();
+      // A perception grant alone must not implicitly grant its source event.
+      await admin("persona_perception_grants", "POST", {
+        perception_id: syzId,
+        grantee_persona_id: "reina",
+      });
+      try {
+        await denyPerceptions();
+        await admin("shared_event_persona_grants", "POST", {
+          shared_event_id: eventId,
+          persona_id: "reina",
+        });
+        const e = object(
+          jsonContent(
+            await client.tool("read_shared_event", {
+              event_id: eventId,
+            }),
+          ).event,
+          "event",
+        );
+        assert.equal(e.reader_persona_id, "reina");
+        const p = object(
+          jsonContent(
+            await client.tool("read_persona_perception", {
+              perception_id: syzId,
+            }),
+          ).perception,
+          "perception",
+        );
+        assert.equal(p.owner_persona_id, "syzeline");
+        assert.equal(p.reader_persona_id, "reina");
+        assert.equal(p.access_basis, "explicit_grant");
+        assert.equal(p.shared_event_id, eventId);
+        assert.equal(p.grounding_source, "shared_event");
+        assert.equal(
+          (await client.toolResult("read_persona_perception", {
+            perception_id: cryId,
+          })).isError,
+          true,
+        );
+        const foreign = await session("antigravity", "b");
+        assert.equal(
+          (await foreign.client.toolResult("read_shared_event", {
+            event_id: eventId,
+          })).isError,
+          true,
+        );
+        assert.equal(
+          (await foreign.client.toolResult("read_persona_perception", {
+            perception_id: syzId,
+          })).isError,
+          true,
+        );
+        await admin(
+          "persona_perception_grants?perception_id=eq." + syzId +
+            "&grantee_persona_id=eq.reina",
+          "DELETE",
+        );
+        await denyPerceptions(); // Event still readable; both perceptions private.
+        await client.tool("read_shared_event", { event_id: eventId });
+      } finally {
+        await admin(
+          "persona_perception_grants?perception_id=eq." + syzId +
+            "&grantee_persona_id=eq.reina",
+          "DELETE",
+        );
+        await admin(
+          "shared_event_persona_grants?shared_event_id=eq." + eventId +
+            "&persona_id=eq.reina",
+          "DELETE",
+        );
+      }
+      assert.equal(
+        (await client.toolResult("read_shared_event", { event_id: eventId }))
+          .isError,
+        true,
+      );
+      assert.deepEqual(
+        await admin("persona_perceptions?persona_id=eq.reina"),
+        [],
+      );
     },
   );
   await t.step(

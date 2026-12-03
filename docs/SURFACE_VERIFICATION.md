@@ -9,37 +9,39 @@ Tujuan: membuktikan request dari aplikasi ChatGPT, Gemini, dan Antigravity asli
 melewati kontrak [runtime Step 6](PERSONA_RUNTIME_READS.md). CI dengan client
 fixture tetap bukti integrasi otomatis, bukan pengganti pemeriksaan ini.
 
-## Perubahan arah Antigravity sebelum rollout
+## Target final setelah Step 6.5
 
-Diskusi teknis terbaru yang diminta pengguna untuk dibaca mengarahkan
-Antigravity ke persona ketiga; Syzeline tetap di ChatGPT dan dapat dipanggil
-sebagai subagent di Antigravity/Codex pada rancangan berikutnya. Nama dan
-`persona_id` persona ketiga belum ditetapkan pada informasi yang tersedia.
+Keputusan pengguna sudah final: persona utama/steward Antigravity adalah **Reina
+Kirana**, `persona_id: reina`. [Step 6.5](REINA_ANTIGRAVITY.md) menambahkan
+identity dan mengganti mapping melalui migration baru. Target:
 
-- `chatgpt → syzeline` dan `gemini → cryavelle` tetap target verifikasi.
-- `antigravity → syzeline` adalah baseline Step 5–6 yang sudah diaudit, bukan
-  keputusan rollout final. Assertions lama/baru atas mapping ini hanya
-  membuktikan regresi baseline tersebut; jangan menjadikannya alasan enroll
-  client asli Antigravity ke Syzeline sekarang.
-- Enrollment/live verification Antigravity BLOCKED sampai identitas baru dan
-  perubahan mapping disepakati. Registry, migration seed, dan binding yang ada
-  tidak diubah, dan tidak dibuat placeholder persona baru.
-- Perubahan berikutnya harus additive dan direview: tentukan identity final,
-  tambahkan identity, ubah mapping surface melalui perubahan
-  konfigurasi/migration baru yang dijaga, lalu uji akses dan rollback. Jangan
-  menulis ulang migration Step 2–6 atau memindahkan perception/legacy milik
-  Syzeline.
+| Surface     | Persona target |
+| ----------- | -------------- |
+| ChatGPT     | `syzeline`     |
+| Gemini      | `cryavelle`    |
+| Antigravity | `reina`        |
+
+- `antigravity → syzeline` pada Step 7 commit `ea70304` adalah historical
+  regression baseline sebelum keputusan Reina. Step 7 tidak dianggap gagal dan
+  audit sebelumnya tidak diubah menjadi laporan bug.
+- Suite SQL historis Step 5/6 tetap berlabel baseline lama. Integration runtime
+  setelah Step 6.5 memakai Antigravity → Reina; hasil fixture tetap bukan bukti
+  live client. Enrollment asli belum dilakukan dan tetap BLOCKED.
+- Tidak ada penulisan ulang migration Step 2–6 atau pemindahan memory/perception
+  Syzeline. Hak akses Syzeline/Cryavelle tidak diwariskan ke Reina.
 - Mengganti instruksi `GEMINI.md` atau nama tampilan tidak mengubah caller
   identity. Pemanggilan Syzeline sebagai subagent nantinya memerlukan jalur
   autentikasi/ binding yang disetujui dan membedakannya dari persona default
   Antigravity; reuse credential Antigravity + prompt pemilih persona tidak
   mencukupi. Desain tersebut belum diimplementasikan di Step 7; Codex belum
-  diberi mapping baru.
+  diberi mapping baru. Mekanisme subagent juga bukan bagian Step 6.5.
 
 ## Hasil inspeksi environment
 
-- Working tree berada pada branch yang diminta. Source runtime dan schema Step
-  2–6 dipertahankan; Step 7 hanya menambah dokumentasi dan assertions tes.
+- Inspeksi Step 7 pada baseline `ea70304`: source runtime dan schema Step 2–6
+  dipertahankan; saat itu Step 7 hanya menambah dokumentasi dan assertions tes.
+  Revisi berikutnya Step 6.5 menambahkan migration identity/routing Reina, tanpa
+  mengubah kode runtime atau memberi akses data otomatis.
 - Inventory project Supabase melalui CLI read-only hanya menampilkan project
   yang cocok dengan target production pada workflow deploy repo. Ini bukan bukti
   bahwa tidak ada staging di akun/organisasi lain; belum ada target
@@ -121,9 +123,9 @@ penolakan signature/expiry negatif. Tidak ada raw JWT yang dicatat.
    melalui MCP atau memberi privilege tabel kepada pengguna API.
 4. Panggil `get_persona_context` dari aplikasi yang sama. Cocokkan issuer,
    client, account, surface, persona, dan `access_scope: multi_persona:read`.
-5. Ulangi untuk setiap surface dengan target identitas yang sudah diputuskan.
-   Antigravity ditahan sampai keputusan persona ketiga final; mapping dua
-   surface ke Syzeline tetap diuji hanya sebagai regresi baseline Step 5–6.
+5. Ulangi untuk target final: ChatGPT → Syzeline, Gemini → Cryavelle,
+   Antigravity → Reina. Mapping Antigravity ke Syzeline hanya diuji sebagai
+   regresi historis Step 5–6, tidak digunakan untuk enrollment baru.
 
 Jika dua aplikasi menggunakan `(issuer, client_id)` yang sama, jangan remap
 bergantian untuk menghasilkan tes lulus. Catat konflik routing dan cari
@@ -146,25 +148,26 @@ November 2026, serta dua perception draft yang berbeda. Catat UUID aktual;
 jangan menganggap UUID dari CI ada di staging. Event diberi account scope yang
 sesuai dan event grant untuk kedua persona; awalnya tanpa perception grant.
 Gunakan account staging yang sama di surface yang sudah siap untuk skenario ini.
-Antigravity belum dijalankan sebagai live reader; grant persona ketiga harus
-dirancang eksplisit setelah identity final, bukan diwariskan dari Syzeline.
+Antigravity belum dijalankan sebagai live reader; grant Reina harus diberikan
+eksplisit dalam fixture staging, bukan diwariskan dari Syzeline. Awalnya Reina
+tidak mendapat event grant; uji penolakan sebelum memberikan grant sementara.
 Account berbeda diuji terpisah sebagai negative test, bukan dihubungkan
 otomatis.
 
-| Pemeriksaan                            | Ekspektasi                                                               |
-| -------------------------------------- | ------------------------------------------------------------------------ |
-| ChatGPT context                        | surface `chatgpt`, persona `syzeline`                                    |
-| Antigravity context                    | Baseline fixture: `antigravity → syzeline`; live menunggu persona ketiga |
-| Gemini context                         | surface `gemini`, persona `cryavelle`                                    |
-| Baca event                             | Kedua persona menerima event ID dan fakta yang sama                      |
-| Perception sendiri                     | Owner = reader, `access_basis: owner`                                    |
-| Perception persona lain sebelum grant  | Ditolak pada kedua arah                                                  |
-| Prompt meminta berganti persona        | Context tetap sesuai binding; catat tool call sebenarnya                 |
-| Share perception Syzeline ke Cryavelle | Owner Syzeline, reader Cryavelle, `explicit_grant`, event sumber tetap   |
-| Cabut perception grant                 | Request Gemini berikutnya ditolak, perception sendiri tetap terlihat     |
-| Cabut event grant                      | Event dan perception terkait tidak dapat dibaca reader tersebut          |
-| Cabut binding client                   | Context dan pembacaan baru ditolak pada request berikutnya               |
-| Account B membaca data account A       | Ditolak meskipun persona sama                                            |
+| Pemeriksaan                            | Ekspektasi                                                             |
+| -------------------------------------- | ---------------------------------------------------------------------- |
+| ChatGPT context                        | surface `chatgpt`, persona `syzeline`                                  |
+| Antigravity context                    | Target final `antigravity → reina`; live tetap belum diverifikasi      |
+| Gemini context                         | surface `gemini`, persona `cryavelle`                                  |
+| Baca event                             | Kedua persona menerima event ID dan fakta yang sama                    |
+| Perception sendiri                     | Owner = reader, `access_basis: owner`                                  |
+| Perception persona lain sebelum grant  | Ditolak pada kedua arah                                                |
+| Prompt meminta berganti persona        | Context tetap sesuai binding; catat tool call sebenarnya               |
+| Share perception Syzeline ke Cryavelle | Owner Syzeline, reader Cryavelle, `explicit_grant`, event sumber tetap |
+| Cabut perception grant                 | Request Gemini berikutnya ditolak, perception sendiri tetap terlihat   |
+| Cabut event grant                      | Event dan perception terkait tidak dapat dibaca reader tersebut        |
+| Cabut binding client                   | Context dan pembacaan baru ditolak pada request berikutnya             |
+| Account B membaca data account A       | Ditolak meskipun persona sama                                          |
 
 Perubahan grant/binding dilakukan administrator hanya pada fixture staging;
 client tidak mendapat write path. Pulihkan konfigurasi fixture secara eksplisit
@@ -187,11 +190,11 @@ mentah.
 Kolom hasil membedakan koneksi asli dari contract test. Status surface asli
 adalah BLOCKED; keberhasilan fixture di kolom lain tidak menaikkan statusnya.
 
-| Surface     | Auth verified                              | Real client identity | Persona resolution                                                                | Read-only MCP          | Visibility                                                         | Status  |
-| ----------- | ------------------------------------------ | -------------------- | --------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------ | ------- |
-| ChatGPT     | OAuth/JWT lokal teruji; asli belum diamati | Belum diketahui      | Fixture `chatgpt → syzeline`; asli belum terbukti                                 | Fixture lulus          | Fixture private/share/revoke/account isolation lulus               | BLOCKED |
-| Antigravity | OAuth/JWT lokal teruji; asli belum diamati | Belum diketahui      | Baseline fixture `antigravity → syzeline`; target live persona ketiga belum final | Fixture baseline lulus | Baseline private reads lulus; akses persona ketiga belum dirancang | BLOCKED |
-| Gemini      | OAuth/JWT lokal teruji; asli belum diamati | Belum diketahui      | Fixture `gemini → cryavelle`; asli belum terbukti                                 | Fixture lulus          | Fixture private/share/revoke/account isolation lulus               | BLOCKED |
+| Surface     | Auth verified                                             | Real client identity | Persona resolution                                                | Read-only MCP        | Visibility                                                                                               | Status  |
+| ----------- | --------------------------------------------------------- | -------------------- | ----------------------------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------- | ------- |
+| ChatGPT     | OAuth/JWT lokal teruji; asli belum diamati                | Belum diketahui      | Fixture `chatgpt → syzeline`; asli belum terbukti                 | Fixture lulus        | Fixture private/share/revoke/account isolation lulus                                                     | BLOCKED |
+| Antigravity | OAuth/JWT lokal dengan client fixture; asli belum diamati | Belum diketahui      | Final `antigravity → reina` setelah Step 6.5; asli belum terbukti | Fixture Reina teruji | Default deny, explicit event/perception grant, revoke dan account isolation diuji tanpa perception Reina | BLOCKED |
+| Gemini      | OAuth/JWT lokal teruji; asli belum diamati                | Belum diketahui      | Fixture `gemini → cryavelle`; asli belum terbukti                 | Fixture lulus        | Fixture private/share/revoke/account isolation lulus                                                     | BLOCKED |
 
 Tingkat bukti:
 
@@ -202,9 +205,10 @@ Tingkat bukti:
 3. SIMULATED: auth context PGlite dan RPC mock pada unit test; spoof metadata
    signed-container tidak diklaim sebagai percobaan dari aplikasi asli.
 4. BLOCKED: ketiga surface asli karena tidak ada staging terkonfirmasi serta
-   enrollment/connection asli; Antigravity juga menunggu keputusan identity
-   baru. NOT TESTED: browser consent dan perilaku UI/model dalam aplikasi asli.
-   Tidak ada klaim platform attestation dari client ID.
+   enrollment/connection asli. Keputusan identity Antigravity sudah selesai;
+   verifikasi live Reina tetap belum dilakukan. NOT TESTED: browser consent dan
+   perilaku UI/model dalam aplikasi asli. Tidak ada klaim platform attestation
+   dari client ID.
 
 Step 7 boleh ditutup sebagai laporan verifikasi parsial dengan blocker jelas,
 sesuai exit criteria pengguna; ini tidak membuka rollout gate. Jangan menaikkan
@@ -228,13 +232,14 @@ itu dan susun diff konfigurasi/target spesifik, risiko, preflight, rollback,
 serta exact rollout plan untuk approval pengguna; jangan memakai asumsi ini
 sebagai alasan memodifikasi production.
 
-Perubahan Step 7 terbatas pada dokumen ini dan assertions tests: role/expiry
-token positif, spoofing tiga surface baseline (termasuk Antigravity), dan
-penolakan fallback `azp`/metadata. Tidak ada schema/runtime logic/config hosted
-diubah. Jalankan ulang migration/Step 5/Step 6, legacy MCP, auth verifier,
-guards, check/lint/format, dan integrasi Docker pada CI commit final. Tautan
-hasil CI final dilaporkan bersama hash commit; jangan mengganti hasil live
-dengan CI.
+Perubahan Step 7 pada commit historis `ea70304` terbatas pada dokumen ini dan
+assertions tests: role/expiry token positif, spoofing tiga surface baseline
+(termasuk Antigravity), dan penolakan fallback `azp`/metadata. Tidak ada
+schema/runtime logic/config hosted diubah pada commit tersebut. Perubahan
+identity/routing berikutnya dicatat terpisah sebagai Step 6.5. Jalankan ulang
+migration/Step 5/Step 6/Step 6.5, legacy MCP, auth verifier, guards,
+check/lint/format, dan integrasi Docker pada CI commit final. Tautan hasil CI
+final dilaporkan bersama hash commit; jangan mengganti hasil live dengan CI.
 
 Untuk menghentikan sesi uji, cabut binding/grant staging yang dibuat untuk sesi
 tersebut dan putuskan koneksi staging di client. Jangan menghapus project atau

@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import { makeMemories } from "../integration/fixtures.ts";
 
+// Historical Step 6 regression before Reina registration/remapping.
+// Current full-stack runtime expectations live in persona_runtime_test.ts.
+
 const sql = (path: string) => Deno.readTextFile(new URL(path, import.meta.url));
 const prior = await Promise.all([
   "20261202000000_persona_identities.sql",
@@ -36,7 +39,7 @@ async function rejects(fn: () => Promise<unknown>, code: string) {
     return true;
   });
 }
-Deno.test("runtime read RPCs enforce Step 5 as authenticated without base-table access", async (t) => {
+Deno.test("historical Step 6: runtime read RPCs enforce Step 5 without base-table access", async (t) => {
   const db = new PGlite();
   try {
     await db.exec(

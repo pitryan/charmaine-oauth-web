@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import { makeMemories } from "../integration/fixtures.ts";
 
+// Historical Step 5 regression: only migrations through Step 5 are loaded.
+// Antigravity -> Syzeline is intentional here; Step 6.5 is tested separately.
+
 const readSql = (path: string) =>
   Deno.readTextFile(new URL(path, import.meta.url));
 const migration = await readSql(
@@ -89,7 +92,7 @@ async function snapshot(db: PGlite, table: string, key: string) {
   return result;
 }
 
-Deno.test("caller identity and visibility preserve Step 2-4 and legacy", async (t) => {
+Deno.test("historical Step 5: caller identity and visibility preserve Step 2-4 and legacy", async (t) => {
   const db = new PGlite();
   try {
     await db.exec(`create role anon; create role authenticated;

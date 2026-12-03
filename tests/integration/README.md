@@ -125,7 +125,7 @@ task ini. Tidak ada perintah link, push database, atau deployment dalam runner.
 
 ## Step 6 runtime multi-persona
 
-Runner juga menyalin migration Step 2–6 dari root repository dan menjalankan
+Runner juga menyalin migration Step 2–6.5 dari root repository dan menjalankan
 `persona_runtime_test.ts` setelah suite legacy. Empat client OAuth baru dibuat;
 hanya tiga yang didaftarkan ke binding fixture. Dua akun menguji isolasi
 account. POC Electronic City SCBD 29 November 2026 memakai satu event dan dua
@@ -148,3 +148,10 @@ tetap sama. Kontrak serta batas bukti ada di
 [Step 6](../../docs/PERSONA_RUNTIME_READS.md). CI branch menjalankan seluruh
 stack sementara; tidak menjalankan deployment atau memverifikasi klien platform
 asli.
+
+Setelah Step 6.5, target fixture Antigravity adalah Reina Kirana (`reina`).
+ChatGPT/Gemini tetap Syzeline/Cryavelle. Reina tidak memiliki perception dan
+tidak mendapat grant saat bootstrap. Tes membuktikan default deny, explicit
+event/perception grant dengan owner asli, revoke, account isolation, serta spoof
+`persona_id=syzeline` yang tetap menghasilkan Reina. Tidak ada client asli yang
+didaftarkan dan tidak ada perubahan privilege controller test.

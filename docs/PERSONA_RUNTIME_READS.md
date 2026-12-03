@@ -1,5 +1,10 @@
 # Step 6: runtime read-only multi-persona
 
+Catatan versi: mapping ChatGPT/Antigravity ke Syzeline di dokumen Step 6 ini
+adalah baseline historis. [Step 6.5](REINA_ANTIGRAVITY.md) mengubah target
+Antigravity menjadi Reina Kirana melalui migration baru, tanpa mengubah adapter
+atau resolver. Matriks terkini ada di [Step 7](SURFACE_VERIFICATION.md).
+
 Status: implementasi pada `constellia/multi-persona-v1`, untuk review dan stack
 uji sekali pakai. Tidak ada migration/deployment production atau Step 7.
 

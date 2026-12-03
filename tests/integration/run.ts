@@ -142,6 +142,7 @@ async function writeProject(workdir: string, projectId: string) {
       "20261202020000_persona_perceptions.sql",
       "20261202030000_persona_access_boundary.sql",
       "20261202040000_persona_runtime_reads.sql",
+      "20261203000000_reina_antigravity.sql",
     ]
   ) {
     await Deno.copyFile(

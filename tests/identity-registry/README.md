@@ -1,6 +1,6 @@
 # Multi-persona migration tests
 
-Suite ini mengeksekusi file migration dan rollback Step 2–6 yang sebenarnya
+Suite ini mengeksekusi file migration dan rollback Step 2–6.5 yang sebenarnya
 menggunakan PostgreSQL dalam memori melalui PGlite **0.6.1**. Tidak diperlukan
 Docker, Supabase CLI, akun, `.env`, URL database, atau kredensial production.
 PGlite dipasang hanya sebagai dependency pengujian, bukan dependency aplikasi.
@@ -118,3 +118,17 @@ sharing, revoke, isolasi akun, dan rollback RESTRICT diuji. Helper Step 5 tetap
 tertutup untuk API. Auth dalam suite SQL ini masih disimulasikan. Tes signature
 dan integrasi OAuth nyata terpisah dijelaskan di
 [`PERSONA_RUNTIME_READS.md`](../../docs/PERSONA_RUNTIME_READS.md).
+
+## Reina Kirana dan Antigravity — Step 6.5
+
+`reina_antigravity_test.ts` memuat seluruh migration sampai Step 6.5 dan menguji
+Reina terdaftar satu kali, Antigravity resolve ke Reina, default isolation,
+explicit grant, account scope, penolakan state tak terduga, kegagalan atomik,
+serta rollback dengan dependency. Snapshot hanya mengizinkan tambahan identity
+Reina dan perubahan mapping Antigravity; data/metadata lainnya harus identik.
+Tidak dibuat perception atau memory Reina, termasuk pada fixture ini.
+
+Suite Step 5 dan Step 6 di atas adalah historical regression sebelum Reina;
+mapping Antigravity → Syzeline sengaja dipertahankan hanya pada suite historis
+tersebut. Current runtime diuji melalui Step 6.5 dan integrasi OAuth/HTTP penuh.
+Lihat [REINA_ANTIGRAVITY.md](../../docs/REINA_ANTIGRAVITY.md).
