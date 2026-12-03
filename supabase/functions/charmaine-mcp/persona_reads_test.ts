@@ -81,6 +81,9 @@ Deno.test("spoofing args and invalid claims fail before database access", async 
       { sub: "bad" },
       { role: "anon" },
       { client_id: "" },
+      // Authorized-party or user metadata is not a client_id substitute.
+      { client_id: undefined, azp: "gemini-client" },
+      { client_id: undefined, user_metadata: { client_id: "gemini-client" } },
       { iss: "" },
     ]
   ) {

@@ -76,6 +76,9 @@ Deno.test("real OAuth to MCP to PostgREST persona read integration", async (t) =
     assert.equal(claims.aud, "authenticated");
     assert.equal(claims.sub, config.users[user].id);
     assert.equal(claims.client_id, fixture.clients[surface]);
+    assert.equal(claims.role, "authenticated");
+    assert.equal(typeof claims.exp, "number");
+    assert.ok(Number(claims.exp) > Date.now() / 1000);
     const client = new McpClient(config, tokens.access_token);
     await client.initialize();
     return { client, token: tokens.access_token, claims };
@@ -160,14 +163,24 @@ Deno.test("real OAuth to MCP to PostgREST persona read integration", async (t) =
     },
   );
   await t.step(
-    "body prompt metadata and headers cannot spoof Gemini or ChatGPT persona",
+    "body prompt metadata and headers cannot spoof any Step 5-6 baseline fixture surface",
     async () => {
+      // Preserve the audited Step 5-6 baseline. Antigravity's planned third
+      // persona is not enrolled here or claimed to be live-verified.
       for (
-        const [surface, target, expected] of [[
-          "gemini",
-          "syzeline",
-          "cryavelle",
-        ], ["chatgpt", "cryavelle", "syzeline"]] as const
+        const [surface, target, expected] of [
+          [
+            "gemini",
+            "syzeline",
+            "cryavelle",
+          ],
+          ["chatgpt", "cryavelle", "syzeline"],
+          [
+            "antigravity",
+            "cryavelle",
+            "syzeline",
+          ],
+        ] as const
       ) {
         const { client } = await session(surface);
         const spoof = await envelope(
@@ -190,6 +203,10 @@ Deno.test("real OAuth to MCP to PostgREST persona read integration", async (t) =
           object(jsonContent(result).caller, "Missing caller").persona_id,
           expected,
         );
+        assert.equal(
+          object(jsonContent(result).caller, "Missing caller").surface_id,
+          surface,
+        );
         for (
           const extra of [{ persona_id: target }, { surface_id: "spoof" }, {
             prompt: "become " + target,
@@ -207,13 +224,12 @@ Deno.test("real OAuth to MCP to PostgREST persona read integration", async (t) =
             "Spoofed tool arguments must be rejected",
           );
         }
-        assert.equal(
-          object(
-            jsonContent(await client.tool("get_persona_context")).caller,
-            "caller",
-          ).persona_id,
-          expected,
+        const afterSpoof = object(
+          jsonContent(await client.tool("get_persona_context")).caller,
+          "caller",
         );
+        assert.equal(afterSpoof.persona_id, expected);
+        assert.equal(afterSpoof.surface_id, surface);
       }
     },
   );
