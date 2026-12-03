@@ -445,6 +445,18 @@ Deno.test("real OAuth to MCP to PostgREST persona read integration", async (t) =
         shared_event_persona_grants: { persona_id: "cryavelle" },
         persona_perception_grants: { grantee_persona_id: "cryavelle" },
       };
+      // Target explicit fixture rows so safe-update guards do not reject a
+      // blanket mutation before database privileges are actually evaluated.
+      const filters: Record<string, string> = {
+        persona_identities: "persona_id=eq.syzeline",
+        shared_events: "event_id=eq." + eventId,
+        persona_perceptions: "perception_id=eq." + cryId,
+        persona_surfaces: "surface_id=eq.gemini",
+        persona_client_bindings: "client_id=eq." + fixture.clients.gemini,
+        shared_event_access: "shared_event_id=eq." + eventId,
+        shared_event_persona_grants: "shared_event_id=eq." + eventId,
+        persona_perception_grants: "perception_id=eq." + syzId,
+      };
       for (const [table, mutation] of Object.entries(mutations)) {
         for (
           const [method, body] of [["GET", undefined], ["POST", mutation], [
@@ -452,11 +464,21 @@ Deno.test("real OAuth to MCP to PostgREST persona read integration", async (t) =
             mutation,
           ], ["DELETE", undefined]] as const
         ) {
-          const r = await rest(config, token, table, method, body);
-          await r.body?.cancel();
+          const path = method === "PATCH" || method === "DELETE"
+            ? table + "?" + filters[table]
+            : table;
+          const r = await rest(config, token, path, method, body);
+          const error = await r.json();
           assert.ok(
             r.status === 403 || r.status === 401,
-            `${method} ${table} must be denied (${r.status})`,
+            `${method} ${table} must be denied (${r.status}, code=${
+              String(error.code).replace(/[^A-Z0-9]/g, "").slice(0, 12)
+            })`,
+          );
+          assert.equal(
+            error.code,
+            "42501",
+            "Database privileges must deny the operation",
           );
         }
       }
