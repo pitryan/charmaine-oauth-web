@@ -2,7 +2,8 @@
   "nodeModulesDir": "none",
   "exclude": [".work/"],
   "tasks": {
-    "check": "deno check build.ts smoke.ts",
+    "check": "deno check build.ts smoke.ts cleanup.ts cleanup_test.ts",
+    "test": "deno test --deny-net --deny-env --deny-read --deny-write --deny-run cleanup_test.ts",
     "lint": "deno lint",
     "fmt": "deno fmt --check"
   }

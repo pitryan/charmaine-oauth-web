@@ -1,6 +1,7 @@
 // Explicit hosted staging smoke. Never imported by the local-only CI runner.
 // API keys, passwords, OAuth codes and tokens exist only in process memory.
 import { assertTarget, STAGING_REF } from "./build.ts";
+import { type CleanupAction, finishCleanup } from "./cleanup.ts";
 import { fileURLToPath } from "node:url";
 // JSON boundary objects are checked at each relevant protocol assertion.
 // deno-lint-ignore no-explicit-any
@@ -457,48 +458,74 @@ async function main() {
     );
     denied(await r.tool("get_persona_context"));
     success = true;
-    console.log(
-      "PASS: staging OAuth -> MCP -> PostgREST; mapping/spoof, private reads, explicit grant, revoke, provenance, account isolation, direct table deny, immutable fixture rows.",
-    );
-    console.log(
-      "Fixture retained: one draft event, two draft perceptions, synthetic accounts A/B. No Reina perception. All temporary client bindings removed.",
-    );
   } finally {
     // Only resources created by this invocation are eligible for cleanup.
+    const actions: CleanupAction[] = [];
     if (clients.length) {
-      await sql(
-        `delete from public.persona_client_bindings where issuer=${
-          literal(issuer)
-        } and client_id in (${clients.map(literal).join(",")})`,
-      );
+      actions.push({
+        label: "bindings",
+        run: () =>
+          sql(
+            `delete from public.persona_client_bindings where issuer=${
+              literal(issuer)
+            } and client_id in (${clients.map(literal).join(",")})`,
+          ),
+      });
     }
     if (fixture && !success) {
-      await sql(
-        `begin; delete from public.persona_perception_grants where perception_id in ('${syz}','${cry}'); delete from public.shared_event_persona_grants where shared_event_id='${event}'; delete from public.shared_event_access where shared_event_id='${event}'; delete from public.persona_perceptions where shared_event_id='${event}'; delete from public.shared_events where event_id='${event}'; commit;`,
-      );
+      actions.push({
+        label: "fixture",
+        run: () =>
+          sql(
+            `begin; delete from public.persona_perception_grants where perception_id in ('${syz}','${cry}'); delete from public.shared_event_persona_grants where shared_event_id='${event}'; delete from public.shared_event_access where shared_event_id='${event}'; delete from public.persona_perceptions where shared_event_id='${event}'; delete from public.shared_events where event_id='${event}'; commit;`,
+          ),
+      });
     }
     for (const client of clients) {
-      const response = await http(
-        `/auth/v1/admin/oauth/clients/${encodeURIComponent(client)}`,
-        admin,
-        admin,
-        "DELETE",
-      );
-      await response.body?.cancel();
-      check(response.ok, "Fixture OAuth client cleanup failed");
+      actions.push({
+        label: `client ${clients.indexOf(client) + 1}`,
+        run: async () => {
+          const response = await http(
+            `/auth/v1/admin/oauth/clients/${encodeURIComponent(client)}`,
+            admin,
+            admin,
+            "DELETE",
+          );
+          await response.body?.cancel();
+          check(response.ok, "Fixture OAuth client cleanup failed");
+        },
+      });
     }
     if (!success) {
       for (const user of users) {
-        const response = await http(
-          `/auth/v1/admin/users/${encodeURIComponent(user.id)}`,
-          admin,
-          admin,
-          "DELETE",
-        );
-        await response.body?.cancel();
-        check(response.ok, "Fixture user cleanup failed");
+        actions.push({
+          label: `account ${users.indexOf(user) + 1}`,
+          run: async () => {
+            const response = await http(
+              `/auth/v1/admin/users/${encodeURIComponent(user.id)}`,
+              admin,
+              admin,
+              "DELETE",
+            );
+            await response.body?.cancel();
+            check(response.ok, "Fixture user cleanup failed");
+          },
+        });
       }
     }
+    await finishCleanup(
+      actions,
+      success
+        ? () => {
+          console.log(
+            "PASS: staging OAuth -> MCP -> PostgREST; mapping/spoof, private reads, explicit grant, revoke, provenance, account isolation, direct table deny, immutable fixture rows; cleanup completed.",
+          );
+          console.log(
+            "Fixture retained: one draft event, two draft perceptions, synthetic accounts A/B. No Reina perception. All temporary client bindings removed.",
+          );
+        }
+        : undefined,
+    );
   }
 }
 if (import.meta.main) {

@@ -43,6 +43,7 @@ jobs:
       - run: deno task --config ../../tools/staging/deno.json check
       - run: deno task --config ../../tools/staging/deno.json lint
       - run: deno task --config ../../tools/staging/deno.json fmt
+      - run: deno task --config ../../tools/staging/deno.json test
       # PostgreSQL runs in memory. No hosted credentials, network access during
       # tests, linked Supabase project, database push, or deployment is used.
       - run: deno task test
