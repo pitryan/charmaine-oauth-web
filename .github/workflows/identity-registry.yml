@@ -6,6 +6,7 @@ on:
       - "supabase/migrations/**"
       - "supabase/rollbacks/**"
       - "tests/identity-registry/**"
+      - "tools/staging/**"
       - "tests/integration/fixtures.ts"
       - "tests/integration/supabase/migrations/**"
       - ".github/workflows/identity-registry.yml"
@@ -15,6 +16,7 @@ on:
       - "supabase/migrations/**"
       - "supabase/rollbacks/**"
       - "tests/identity-registry/**"
+      - "tools/staging/**"
       - "tests/integration/fixtures.ts"
       - "tests/integration/supabase/migrations/**"
       - ".github/workflows/identity-registry.yml"
@@ -38,6 +40,9 @@ jobs:
       - run: deno task check
       - run: deno task lint
       - run: deno task fmt
+      - run: deno task --config ../../tools/staging/deno.json check
+      - run: deno task --config ../../tools/staging/deno.json lint
+      - run: deno task --config ../../tools/staging/deno.json fmt
       # PostgreSQL runs in memory. No hosted credentials, network access during
       # tests, linked Supabase project, database push, or deployment is used.
       - run: deno task test

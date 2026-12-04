@@ -9,6 +9,13 @@ Tujuan: membuktikan request dari aplikasi ChatGPT, Gemini, dan Antigravity asli
 melewati kontrak [runtime Step 6](PERSONA_RUNTIME_READS.md). CI dengan client
 fixture tetap bukti integrasi otomatis, bukan pengganti pemeriksaan ini.
 
+Update staging 3 Desember 2026: project terpisah `vaadbtzszqdirjbptrnd` sudah
+dibootstrap sampai Step 6.5 dan runtime staging ACTIVE. Smoke hosted OAuth/MCP
+dengan client fixture lulus, termasuk Reina. Lihat [laporan staging](STAGING_ENVIRONMENT.md).
+Blocker environment kosong sudah selesai; blocker sekarang UI login/consent
+staging (masih loopback fixture), enrollment dan verifikasi aplikasi asli.
+Tidak ada perubahan production atau real client enrollment.
+
 ## Target final setelah Step 6.5
 
 Keputusan pengguna sudah final: persona utama/steward Antigravity adalah **Reina
@@ -36,7 +43,7 @@ identity dan mengganti mapping melalui migration baru. Target:
   mencukupi. Desain tersebut belum diimplementasikan di Step 7; Codex belum
   diberi mapping baru. Mekanisme subagent juga bukan bagian Step 6.5.
 
-## Kelanjutan Step 7 setelah Reina
+## Catatan kelanjutan sebelum staging dibuat (historis)
 
 Baseline runtime/migration sekarang adalah Step 6.5 commit
 `e9b006e09ef5f5851a6cf1f400fcb1350f9282ee`. Verifikasi dilanjutkan dari hasil
@@ -66,7 +73,7 @@ sebelum menjalankannya; jangan memakai project production sebagai pengganti.
 Hasil CI ulang dicatat dengan commit/run tersendiri. Status live tetap BLOCKED
 sampai bukti per aplikasi tersedia; Step 8/write path tetap di luar scope.
 
-## Hasil inspeksi environment
+## Hasil inspeksi environment sebelum bootstrap (historis)
 
 - Inspeksi Step 7 pada baseline `ea70304`: source runtime dan schema Step 2–6
   dipertahankan; saat itu Step 7 hanya menambah dokumentasi dan assertions tes.
@@ -241,9 +248,9 @@ adalah BLOCKED; keberhasilan fixture di kolom lain tidak menaikkan statusnya.
 
 | Surface     | Auth verified                                             | Real client identity | Persona resolution                                                | Read-only MCP        | Visibility                                                                                               | Status  |
 | ----------- | --------------------------------------------------------- | -------------------- | ----------------------------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------- | ------- |
-| ChatGPT     | OAuth/JWT lokal teruji; asli belum diamati                | Belum diketahui      | Fixture `chatgpt → syzeline`; asli belum terbukti                 | Fixture lulus        | Fixture private/share/revoke/account isolation lulus                                                     | BLOCKED |
-| Antigravity | OAuth/JWT lokal dengan client fixture; asli belum diamati | Belum diketahui      | Final `antigravity → reina` setelah Step 6.5; asli belum terbukti | Fixture Reina teruji | Default deny, explicit event/perception grant, revoke dan account isolation diuji tanpa perception Reina | BLOCKED |
-| Gemini      | OAuth/JWT lokal teruji; asli belum diamati                | Belum diketahui      | Fixture `gemini → cryavelle`; asli belum terbukti                 | Fixture lulus        | Fixture private/share/revoke/account isolation lulus                                                     | BLOCKED |
+| ChatGPT     | OAuth/JWT hosted staging dengan fixture teruji; aplikasi asli belum diamati | Belum diketahui | Fixture `chatgpt → syzeline`; asli belum terbukti | Hosted fixture lulus | Private/cross-read/account isolation lulus | BLOCKED |
+| Antigravity | OAuth/JWT hosted staging dengan fixture teruji; aplikasi asli belum diamati | Belum diketahui | Fixture `antigravity → reina`; asli belum terbukti | Hosted fixture lulus | Default deny, explicit grant, owner/provenance, revoke, account isolation lulus tanpa perception Reina | BLOCKED |
+| Gemini      | OAuth/JWT hosted staging dengan fixture teruji; aplikasi asli belum diamati | Belum diketahui | Fixture `gemini → cryavelle`; asli belum terbukti | Hosted fixture lulus | Private/cross-read/account isolation lulus | BLOCKED |
 
 Tingkat bukti:
 
@@ -251,10 +258,13 @@ Tingkat bukti:
 2. Gateway/OAuth lokal nyata: authorization-code/PKCE, signature/expiry,
    PostgREST, MCP HTTP, dan PostgreSQL dijalankan di CI; client/platform adalah
    fixture. Kategori kontrak lokal PARTIALLY VERIFIED terhadap tujuan live.
+   Kini ditambah smoke OAuth/MCP/PostgREST hosted staging yang lulus; kategori
+   client tetap fixture, bukan aplikasi ChatGPT/Gemini/Antigravity asli.
 3. SIMULATED: auth context PGlite dan RPC mock pada unit test; spoof metadata
    signed-container tidak diklaim sebagai percobaan dari aplikasi asli.
-4. BLOCKED: ketiga surface asli karena tidak ada staging terkonfirmasi serta
-   enrollment/connection asli. Keputusan identity Antigravity sudah selesai;
+4. BLOCKED: ketiga surface asli karena UI login/consent staging dan
+   enrollment/connection asli belum tersedia. Backend staging sudah terverifikasi.
+   Keputusan identity Antigravity sudah selesai;
    verifikasi live Reina tetap belum dilakukan. NOT TESTED: browser consent dan
    perilaku UI/model dalam aplikasi asli. Tidak ada klaim platform attestation
    dari client ID.

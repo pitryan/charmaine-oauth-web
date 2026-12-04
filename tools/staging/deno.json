@@ -1,0 +1,9 @@
+{
+  "nodeModulesDir": "none",
+  "exclude": [".work/"],
+  "tasks": {
+    "check": "deno check build.ts smoke.ts",
+    "lint": "deno lint",
+    "fmt": "deno fmt --check"
+  }
+}
