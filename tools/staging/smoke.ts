@@ -9,9 +9,16 @@ type Obj = Record<string, any>;
 const origin = `https://${STAGING_REF}.supabase.co`;
 const issuer = origin + "/auth/v1";
 const callback = "http://127.0.0.1:55430/callback";
-const event = "64000000-0000-4000-8000-000000000001";
-const syz = "65000000-0000-4000-8000-000000000001";
-const cry = "65000000-0000-4000-8000-000000000002";
+const ephemeral = Deno.args[1] === "--ephemeral";
+const event = ephemeral
+  ? crypto.randomUUID()
+  : "64000000-0000-4000-8000-000000000001";
+const syz = ephemeral
+  ? crypto.randomUUID()
+  : "65000000-0000-4000-8000-000000000001";
+const cry = ephemeral
+  ? crypto.randomUUID()
+  : "65000000-0000-4000-8000-000000000002";
 const work = new URL(".work/", import.meta.url);
 let step = "preflight";
 function check(ok: unknown, label: string): asserts ok {
@@ -228,6 +235,10 @@ function denied(r: Obj) {
 
 async function main() {
   assertTarget(Deno.args[0]);
+  check(
+    Deno.args.length === 1 || (Deno.args.length === 2 && ephemeral),
+    "Refusing unknown smoke arguments",
+  );
   await Deno.mkdir(work, { recursive: true });
   const inventory = await cli(["projects", "list", "--output", "json"]);
   check(
@@ -440,6 +451,34 @@ async function main() {
       await response.body?.cancel();
       check(response.status === 403, "Direct table access must deny");
     }
+    // Exercise writes only against this invocation's own synthetic rows.
+    // Real user OAuth tokens are used, never service-role authorization.
+    for (
+      const [table, filter, body] of [
+        ["shared_events", `event_id=eq.${event}`, {
+          event_id: event,
+          factual_core: "STAGING unauthorized mutation probe",
+        }],
+        ["persona_perceptions", `perception_id=eq.${syz}`, {
+          perception_id: syz,
+          shared_event_id: event,
+          persona_id: "syzeline",
+          interpretation: "STAGING unauthorized mutation probe",
+        }],
+      ] as const
+    ) {
+      for (const method of ["POST", "PATCH", "DELETE"]) {
+        const response = await http(
+          `/rest/v1/${table}?${filter}`,
+          key,
+          tokens[0],
+          method,
+          method === "DELETE" ? undefined : body,
+        );
+        await response.body?.cancel();
+        check(response.status === 403, `Direct ${method} must deny`);
+      }
+    }
     const after = await sql(
       `select row_to_json(t) as data from (select * from public.shared_events where event_id='${event}') t union all select row_to_json(t) from (select * from public.persona_perceptions where shared_event_id='${event}' order by perception_id) t`,
     );
@@ -472,7 +511,7 @@ async function main() {
           ),
       });
     }
-    if (fixture && !success) {
+    if (fixture && (!success || ephemeral)) {
       actions.push({
         label: "fixture",
         run: () =>
@@ -496,7 +535,7 @@ async function main() {
         },
       });
     }
-    if (!success) {
+    if (!success || ephemeral) {
       for (const user of users) {
         actions.push({
           label: `account ${users.indexOf(user) + 1}`,
@@ -521,7 +560,9 @@ async function main() {
             "PASS: staging OAuth -> MCP -> PostgREST; mapping/spoof, private reads, explicit grant, revoke, provenance, account isolation, direct table deny, immutable fixture rows; cleanup completed.",
           );
           console.log(
-            "Fixture retained: one draft event, two draft perceptions, synthetic accounts A/B. No Reina perception. All temporary client bindings removed.",
+            ephemeral
+              ? "Temporary fixture and accounts removed; original staging fixture preserved. All temporary client bindings removed."
+              : "Fixture retained: one draft event, two draft perceptions, synthetic accounts A/B. No Reina perception. All temporary client bindings removed.",
           );
         }
         : undefined,

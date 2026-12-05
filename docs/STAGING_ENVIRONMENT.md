@@ -1,5 +1,45 @@
 # Staging bootstrap — 3 Desember 2026 (Asia/Jakarta)
 
+## Reverification 5 Desember 2026
+
+Project staging tetap `vaadbtzszqdirjbptrnd`, berbeda dari production
+`qagkpcxikmpsgisqkqsy`. Tidak ada migration ulang, squash, deploy ulang,
+perubahan OAuth/config hosted, atau akses data production dalam rerun ini.
+Migration historis tetap apa adanya; 913 entri katalog masih cocok.
+
+Runner kini menerima `--ephemeral` untuk rerun yang menggunakan UUID baru dan
+menghapus hanya fixture/account/client/binding invokasi tersebut, termasuk pada
+sukses. Mode default tetap mempertahankan fixture dan menolak replay.
+Cleanup memakai perbaikan P2: setiap tindakan dicoba, kegagalan dikumpulkan,
+PASS hanya setelah cleanup berhasil. Jangan menjalankan dua runner bersamaan
+karena file SQL scratch dipakai bergantian dalam satu proses.
+
+Hasil bukti dipisahkan:
+
+- **HOSTED VERIFIED (fixture):** alur OAuth/PKCE staging → MCP → PostgREST;
+  mapping tiga persona, spoofing, own/private/cross-persona reads, explicit
+  share, revoke, provenance dan account isolation. Enam percobaan POST/PATCH/
+  DELETE terhadap shared_events/persona_perceptions milik fixture invokasi
+  ditolak 403 memakai token user OAuth, bukan service-role. Service-role hanya
+  dipakai sebagai administrator akun/client fixture.
+- **LOCAL VERIFIED:** regression MCP/auth dan integrasi OAuth/database pada
+  container disposable CI; bukan bukti aplikasi asli terhubung.
+- **SIMULATED:** PGlite dengan auth context sintetis untuk migration/guard,
+  serta injeksi kegagalan SQL/Auth pada tes cleanup offline.
+- **NOT TESTED:** login/consent browser hosted dan client asli ketiga surface.
+  Tidak ada real client enrollment atau Step 8.
+
+Hash snapshot event/perception sebelum/sesudah sama. State akhir: satu event,
+dua perception draft, dua akun sintetis lama; nol legacy rows, binding, share,
+atau client OAuth aktif. Fixture sementara dan akun tambahannya sudah dihapus.
+Tidak ada raw credential dicetak atau ditulis ke repo.
+
+Blocker manual berikutnya: tentukan URL hosting non-production untuk aplikasi
+login/consent staging. Halaman itu harus memakai project staging ini, lalu
+Site URL/authorization path staging perlu disesuaikan dan browser flow diuji
+sebelum enrollment. Jangan mengganti Site URL dengan halaman production.
+Backend siap; staging belum siap untuk enrollment client asli secara penuh.
+
 Backend staging dan smoke OAuth fixture sudah lulus. Client asli belum diuji
 atau didaftarkan. Staging bukan arsip/memory kedua: seluruh data sintetis untuk
 validasi teknis. Step 8 dan write path multi-persona tetap ditutup.
