@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - "tests/integration/**"
+      - "tools/staging/**"
+      - "tests/frontend/**"
+      - "lib/supabase/**"
+      - "app/**"
       - "supabase/functions/charmaine-mcp/**"
       - ".github/workflows/charmaine-integration.yml"
       - "supabase/migrations/**"
@@ -11,6 +15,10 @@ on:
     branches: [constellia/multi-persona-v1]
     paths:
       - "tests/integration/**"
+      - "tools/staging/**"
+      - "tests/frontend/**"
+      - "lib/supabase/**"
+      - "app/**"
       - "supabase/functions/charmaine-mcp/**"
       - "supabase/migrations/**"
       - ".github/workflows/charmaine-integration.yml"

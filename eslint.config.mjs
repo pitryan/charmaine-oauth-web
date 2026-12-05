@@ -16,6 +16,7 @@ const eslintConfig = defineConfig([
     "supabase/functions/**",
     "tests/integration/**",
     "tests/identity-registry/**",
+    "tools/staging/**",
   ]),
 ]);
 

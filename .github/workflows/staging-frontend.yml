@@ -1,0 +1,33 @@
+name: Staging frontend checks
+
+on:
+  push:
+    branches: [constellia/multi-persona-v1]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - run: npm run test:frontend
+      - run: npx tsc --noEmit
+      - name: Build only with dummy public staging key
+        run: npm run build
+        env:
+          NEXT_PUBLIC_DEPLOYMENT_ENV: staging
+          NEXT_PUBLIC_SUPABASE_URL: https://vaadbtzszqdirjbptrnd.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_build_fixture_only
+          NEXT_TELEMETRY_DISABLED: '1'
+      # No hosted credentials, browser login, deployment or real client enrollment.

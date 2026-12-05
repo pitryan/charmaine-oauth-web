@@ -24,7 +24,7 @@ export default function LoginPage() {
         });
 
       if (loginError) {
-        setError(loginError.message);
+        setError("Login gagal. Periksa akun dan password kamu.");
         return;
       }
 

@@ -118,9 +118,9 @@ async function oauth(key: string, user: Obj, client: string): Promise<string> {
   check(r.status === 302, "Fixture authorization redirect");
   const dest = new URL(r.headers.get("location") ?? "about:blank");
   check(
-    dest.origin === "http://127.0.0.1:55430" &&
+    dest.origin === "https://constellia-mentis-staging-oauth.vercel.app" &&
       dest.pathname === "/oauth/consent",
-    "Consent must stay on fixture origin",
+    "Consent must stay on the separate hosted staging origin",
   );
   const id = dest.searchParams.get("authorization_id");
   check(id, "Missing fixture authorization ID");

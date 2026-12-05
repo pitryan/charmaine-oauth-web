@@ -1,5 +1,16 @@
 # Staging bootstrap — 3 Desember 2026 (Asia/Jakarta)
 
+## Update browser hosted — 5 Desember 2026
+
+Frontend staging terpisah sudah tersedia dan Site URL telah diarahkan ke
+`https://constellia-mentis-staging-oauth.vercel.app`. Approve dengan confidential
+client fixture + HTTP Basic/PKCE berhasil; Tolak kembali tanpa token exchange.
+Cleanup fixture manual dilaporkan selesai oleh pengguna, belum di-inventory ulang.
+Lihat [bukti, batas klaim, runner dan CI](STAGING_BROWSER_VERIFICATION.md).
+Real client enrollment dan Step 8 tetap tertutup. Bagian di bawah merekam
+bootstrap/rerun **sebelum** frontend hosted: pernyataan loopback, browser NOT TESTED
+dan blocker hosting di bagian historis itu sudah digantikan oleh update ini.
+
 ## Reverification 5 Desember 2026
 
 Project staging tetap `vaadbtzszqdirjbptrnd`, berbeda dari production

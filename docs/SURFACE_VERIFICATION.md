@@ -12,8 +12,9 @@ fixture tetap bukti integrasi otomatis, bukan pengganti pemeriksaan ini.
 Update staging 3 Desember 2026: project terpisah `vaadbtzszqdirjbptrnd` sudah
 dibootstrap sampai Step 6.5 dan runtime staging ACTIVE. Smoke hosted OAuth/MCP
 dengan client fixture lulus, termasuk Reina. Lihat [laporan staging](STAGING_ENVIRONMENT.md).
-Blocker environment kosong sudah selesai; blocker sekarang UI login/consent
-staging (masih loopback fixture), enrollment dan verifikasi aplikasi asli.
+Update 5 Desember: blocker UI login/consent staging sudah diselesaikan melalui
+frontend terpisah dan browser flow fixture. Lihat [bukti browser staging](STAGING_BROWSER_VERIFICATION.md).
+Blocker tersisa adalah real client identity, enrollment dan verifikasi aplikasi asli.
 Tidak ada perubahan production atau real client enrollment.
 
 ## Target final setelah Step 6.5
@@ -262,11 +263,11 @@ Tingkat bukti:
    client tetap fixture, bukan aplikasi ChatGPT/Gemini/Antigravity asli.
 3. SIMULATED: auth context PGlite dan RPC mock pada unit test; spoof metadata
    signed-container tidak diklaim sebagai percobaan dari aplikasi asli.
-4. BLOCKED: ketiga surface asli karena UI login/consent staging dan
-   enrollment/connection asli belum tersedia. Backend staging sudah terverifikasi.
+4. BLOCKED: ketiga surface asli karena enrollment/connection asli belum tersedia.
+   Backend staging dan UI login/consent hosted telah diuji dengan fixture.
    Keputusan identity Antigravity sudah selesai;
-   verifikasi live Reina tetap belum dilakukan. NOT TESTED: browser consent dan
-   perilaku UI/model dalam aplikasi asli. Tidak ada klaim platform attestation
+   verifikasi live Reina tetap belum dilakukan. NOT TESTED: consent dan
+   perilaku UI/model dari aplikasi asli. Tidak ada klaim platform attestation
    dari client ID.
 
 Step 7 boleh ditutup sebagai laporan verifikasi parsial dengan blocker jelas,
