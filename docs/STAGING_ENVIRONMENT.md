@@ -1,5 +1,17 @@
 # Staging bootstrap — 3 Desember 2026 (Asia/Jakarta)
 
+## Update Step 7.4C Gemini live — 6 Desember 2026
+
+Satu real OAuth client publik Gemini Web khusus staging (terpisah dari
+Antigravity dan ChatGPT, callback user-bound) telah didaftarkan dan diikat ke
+`gemini` (`cryavelle`) setelah pre-binding denial terbukti. Seluruh matriks live
+`gemini → cryavelle` lulus pada aplikasi Gemini Web asli dengan mempertahankan
+binding, sesi, dan consent Antigravity (`reina`) serta ChatGPT (`syzeline`).
+Sesi/consent uji tambahan milik `<account_b>` dan sesi lama Gemini telah
+dibersihkan dengan mempertahankan ketiga binding yang disetujui serta baseline
+fixture. Lihat [laporan Step 7.4C](GEMINI_STAGING_VERIFICATION.md). Rollout
+production dan Step 8 tetap tertutup menunggu review akhir.
+
 ## Update Step 7.4B ChatGPT live — 6 Desember 2026
 
 Satu real OAuth client publik ChatGPT khusus staging (terpisah dari Antigravity,
