@@ -1,5 +1,17 @@
 # Staging bootstrap — 3 Desember 2026 (Asia/Jakarta)
 
+## Update Step 7.4B ChatGPT live — 6 Desember 2026
+
+Satu real OAuth client publik ChatGPT khusus staging (terpisah dari Antigravity,
+callback per-koneksi) telah didaftarkan dan diikat ke `chatgpt` (`syzeline`)
+setelah pre-binding denial terbukti. Seluruh matriks live `chatgpt → syzeline`
+lulus pada aplikasi ChatGPT asli dengan mempertahankan binding, sesi, dan
+consent Antigravity (`reina`). Sesi/consent uji tambahan milik `<account_b>` dan
+sesi lama ChatGPT telah dibersihkan dengan mempertahankan kedua binding yang
+disetujui serta baseline fixture. Lihat
+[laporan Step 7.4B](CHATGPT_STAGING_VERIFICATION.md). Enrollment Gemini,
+rollout production, serta Step 8 tetap tertutup.
+
 ## Update Step 7.4A Antigravity live — 6 Desember 2026
 
 Inventory admin staging telah memverifikasi penghapusan client dan dua akun

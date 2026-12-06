@@ -1,9 +1,9 @@
 # Step 7: verifikasi surface asli di staging
 
-Status: rollout gate ditutup; Antigravity (`antigravity → reina`) telah
-HOSTED LIVE VERIFIED di staging pada 5–6 Desember 2026 (Asia/Jakarta), sedangkan
-ChatGPT (`syzeline`) dan Gemini (`cryavelle`) masih BLOCKED. Baseline Step 6:
-`fc399095dc2bb248f2f549afb97efc8e7b47b599`. Branch kerja:
+Status: rollout gate ditutup; Antigravity (`antigravity → reina`) dan ChatGPT
+(`chatgpt → syzeline`) telah HOSTED LIVE VERIFIED di staging pada 5–6 Desember
+2026 (Asia/Jakarta), sedangkan Gemini (`cryavelle`) masih BLOCKED. Baseline
+Step 6: `fc399095dc2bb248f2f549afb97efc8e7b47b599`. Branch kerja:
 `constellia/multi-persona-v1`.
 
 Tujuan: membuktikan request dari aplikasi ChatGPT, Gemini, dan Antigravity asli
@@ -19,8 +19,12 @@ Update 6 Desember (Step 7.4A): real OAuth client Antigravity untuk staging telah
 dienroll (`public`, `none`, PKCE `S256`, RFC 8707 `resource`) dan seluruh matriks
 live `antigravity → reina` lulus pada aplikasi Antigravity asli. Lihat
 [laporan verifikasi live Antigravity](ANTIGRAVITY_STAGING_VERIFICATION.md).
+Update 6 Desember (Step 7.4B): real OAuth client ChatGPT untuk staging telah
+dienroll (`public`, `none`, PKCE, callback per-koneksi) dan seluruh matriks
+live `chatgpt → syzeline` lulus pada aplikasi ChatGPT asli. Lihat
+[laporan verifikasi live ChatGPT](CHATGPT_STAGING_VERIFICATION.md).
 Blocker tersisa adalah real client identity, enrollment dan verifikasi aplikasi asli
-untuk ChatGPT (`syzeline`) serta Gemini (`cryavelle`). Tidak ada perubahan production.
+untuk Gemini (`cryavelle`). Tidak ada perubahan production.
 
 ## Target final setelah Step 6.5
 
@@ -39,8 +43,8 @@ identity dan mengganti mapping melalui migration baru. Target:
   audit sebelumnya tidak diubah menjadi laporan bug.
 - Suite SQL historis Step 5/6 tetap berlabel baseline lama. Integration runtime
   setelah Step 6.5 memakai Antigravity → Reina; hasil fixture tetap bukan bukti
-  live client. Enrollment dan verifikasi live Antigravity di staging telah
-  selesai pada Step 7.4A; ChatGPT dan Gemini tetap BLOCKED.
+  live client. Enrollment dan verifikasi live Antigravity (Step 7.4A) serta
+  ChatGPT (Step 7.4B) di staging telah selesai; Gemini tetap BLOCKED.
 - Tidak ada penulisan ulang migration Step 2–6 atau pemindahan memory/perception
   Syzeline. Hak akses Syzeline/Cryavelle tidak diwariskan ke Reina.
 - Mengganti instruksi `GEMINI.md` atau nama tampilan tidak mengubah caller
@@ -184,7 +188,8 @@ upsert yang menimpa konflik. Periksa mapping sebelum/sesudah; unique constraint
 harus menggagalkan identifier yang sudah terikat. Simpan catatan perubahan
 terbatas agar pembatalan hanya menghapus binding yang benar-benar baru dibuat.
 Tidak ada binding nyata yang ditambahkan pada penutupan Step 7 awal; satu binding
-staging Antigravity yang telah diverifikasi ditambahkan pada Step 7.4A.
+staging Antigravity ditambahkan pada Step 7.4A dan satu binding staging ChatGPT
+ditambahkan pada Step 7.4B.
 
 ## Fixture dan urutan uji
 
@@ -201,7 +206,7 @@ otomatis.
 
 | Pemeriksaan                            | Ekspektasi                                                             |
 | -------------------------------------- | ---------------------------------------------------------------------- |
-| ChatGPT context                        | surface `chatgpt`, persona `syzeline`                                  |
+| ChatGPT context                        | surface `chatgpt`, persona `syzeline` (live staging VERIFIED di Step 7.4B) |
 | Antigravity context                    | surface `antigravity`, persona `reina` (live staging VERIFIED di Step 7.4A) |
 | Gemini context                         | surface `gemini`, persona `cryavelle`                                  |
 | Baca event                             | Kedua persona menerima event ID dan fakta yang sama                    |
@@ -257,23 +262,25 @@ atau satu surface tidak menaikkan status surface lain.
 
 | Surface     | Auth verified                                             | Real client identity | Persona resolution                                                | Read-only MCP        | Visibility                                                                                               | Status  |
 | ----------- | --------------------------------------------------------- | -------------------- | ----------------------------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------- | ------- |
-| ChatGPT     | OAuth/JWT hosted staging dengan fixture teruji; aplikasi asli belum diamati | Belum diketahui | Fixture `chatgpt → syzeline`; asli belum terbukti | Hosted fixture lulus | Private/cross-read/account isolation lulus (fixture) | BLOCKED |
+| ChatGPT     | Hosted OAuth/PKCE + callback `/connector/oauth/<callback_id>` + `aud` dari aplikasi ChatGPT asli lulus | Terdaftar & terverifikasi di staging (`public`, `none`, terpisah dari Antigravity) | Live aplikasi asli `chatgpt → syzeline` lulus (tahan spoof argumen) | Live connector staging 3 read tools lulus | Pre-binding deny, own/shared reads, explicit grant `cryavelle → syzeline`, provenance, revoke perception/event/binding, serta cross-account isolation lulus | VERIFIED (staging) |
 | Antigravity | Hosted OAuth/PKCE `S256` + RFC 8707 `resource` + `aud` dari aplikasi Antigravity asli lulus | Terdaftar & terverifikasi di staging (`public`, `none`, callback resmi) | Live aplikasi asli `antigravity → reina` lulus (tahan spoof `GEMINI.md` & argumen) | Live `constellia-staging` 3 read tools lulus | Pre-binding deny, default deny, perception-only deny, explicit grant, owner/provenance, revoke grant & binding, serta cross-account isolation lulus | VERIFIED (staging) |
 | Gemini      | OAuth/JWT hosted staging dengan fixture teruji; aplikasi asli belum diamati | Belum diketahui | Fixture `gemini → cryavelle`; asli belum terbukti | Hosted fixture lulus | Private/cross-read/account isolation lulus (fixture) | BLOCKED |
 
 Tingkat bukti:
 
 1. Surface asli VERIFIED (staging): **Antigravity (`antigravity → reina`)** pada
-   Step 7.4A. Lihat [bukti live Antigravity](ANTIGRAVITY_STAGING_VERIFICATION.md).
-   Tidak mengklaim platform attestation kriptografis dari client ID publik.
+   Step 7.4A ([bukti live Antigravity](ANTIGRAVITY_STAGING_VERIFICATION.md)) dan
+   **ChatGPT (`chatgpt → syzeline`)** pada Step 7.4B
+   ([bukti live ChatGPT](CHATGPT_STAGING_VERIFICATION.md)). Tidak mengklaim
+   platform attestation kriptografis dari client ID publik.
 2. Gateway/OAuth lokal & hosted fixture: authorization-code/PKCE, signature/expiry,
    PostgREST, MCP HTTP, dan PostgreSQL dijalankan di CI serta hosted smoke staging;
-   kategori untuk ChatGPT dan Gemini tetap fixture, bukan aplikasi asli.
+   kategori untuk Gemini tetap fixture, bukan aplikasi asli.
 3. SIMULATED: auth context PGlite dan RPC mock pada unit test; spoof metadata
    signed-container tidak diklaim sebagai percobaan dari aplikasi asli.
-4. BLOCKED: surface asli **ChatGPT (`syzeline`)** dan **Gemini (`cryavelle`)**
-   karena enrollment/connection asli belum tersedia. NOT TESTED pada keduanya:
-   consent dan perilaku UI/model dari aplikasi asli.
+4. BLOCKED: surface asli **Gemini (`cryavelle`)** karena enrollment/connection
+   asli belum tersedia. NOT TESTED pada Gemini: consent dan perilaku UI/model
+   dari aplikasi asli.
 
 Step 7 boleh ditutup sebagai laporan verifikasi parsial dengan blocker jelas,
 sesuai exit criteria pengguna; ini tidak membuka rollout gate. Jangan menaikkan
