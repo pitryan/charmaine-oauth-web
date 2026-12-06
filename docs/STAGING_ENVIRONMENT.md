@@ -1,5 +1,19 @@
 # Staging bootstrap — 3 Desember 2026 (Asia/Jakarta)
 
+## Update Step 7.4A Antigravity live — 6 Desember 2026
+
+Inventory admin staging telah memverifikasi penghapusan client dan dua akun
+fixture browser terdahulu serta keutuhan baseline A/B dan event/perception.
+Satu real OAuth client publik Antigravity khusus staging telah didaftarkan dan
+diikat ke `antigravity` (`reina`) setelah pre-binding denial terbukti. Seluruh
+matriks live Reina dari aplikasi Antigravity asli lulus; semua temporary grant
+dan sesi uji tambahan telah dibersihkan dengan mempertahankan satu binding
+Antigravity yang disetujui serta baseline fixture. Lihat
+[laporan Step 7.4A](ANTIGRAVITY_STAGING_VERIFICATION.md). Enrollment ChatGPT dan
+Gemini, rollout production, serta Step 8 tetap tertutup. Bagian di bawah merekam
+state historis sebelum enrollment Antigravity (pernyataan nol binding/client
+aktif pada bagian historis merujuk waktu penutupan tahap tersebut).
+
 ## Update browser hosted — 5 Desember 2026
 
 Frontend staging terpisah sudah tersedia dan Site URL telah diarahkan ke

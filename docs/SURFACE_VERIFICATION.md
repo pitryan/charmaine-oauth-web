@@ -1,7 +1,8 @@
 # Step 7: verifikasi surface asli di staging
 
-Status: rollout gate ditutup; verifikasi client asli BLOCKED pada pemeriksaan 3
-Desember 2026 (Asia/Jakarta). Baseline Step 6:
+Status: rollout gate ditutup; Antigravity (`antigravity → reina`) telah
+HOSTED LIVE VERIFIED di staging pada 5–6 Desember 2026 (Asia/Jakarta), sedangkan
+ChatGPT (`syzeline`) dan Gemini (`cryavelle`) masih BLOCKED. Baseline Step 6:
 `fc399095dc2bb248f2f549afb97efc8e7b47b599`. Branch kerja:
 `constellia/multi-persona-v1`.
 
@@ -14,8 +15,12 @@ dibootstrap sampai Step 6.5 dan runtime staging ACTIVE. Smoke hosted OAuth/MCP
 dengan client fixture lulus, termasuk Reina. Lihat [laporan staging](STAGING_ENVIRONMENT.md).
 Update 5 Desember: blocker UI login/consent staging sudah diselesaikan melalui
 frontend terpisah dan browser flow fixture. Lihat [bukti browser staging](STAGING_BROWSER_VERIFICATION.md).
-Blocker tersisa adalah real client identity, enrollment dan verifikasi aplikasi asli.
-Tidak ada perubahan production atau real client enrollment.
+Update 6 Desember (Step 7.4A): real OAuth client Antigravity untuk staging telah
+dienroll (`public`, `none`, PKCE `S256`, RFC 8707 `resource`) dan seluruh matriks
+live `antigravity → reina` lulus pada aplikasi Antigravity asli. Lihat
+[laporan verifikasi live Antigravity](ANTIGRAVITY_STAGING_VERIFICATION.md).
+Blocker tersisa adalah real client identity, enrollment dan verifikasi aplikasi asli
+untuk ChatGPT (`syzeline`) serta Gemini (`cryavelle`). Tidak ada perubahan production.
 
 ## Target final setelah Step 6.5
 
@@ -34,7 +39,8 @@ identity dan mengganti mapping melalui migration baru. Target:
   audit sebelumnya tidak diubah menjadi laporan bug.
 - Suite SQL historis Step 5/6 tetap berlabel baseline lama. Integration runtime
   setelah Step 6.5 memakai Antigravity → Reina; hasil fixture tetap bukan bukti
-  live client. Enrollment asli belum dilakukan dan tetap BLOCKED.
+  live client. Enrollment dan verifikasi live Antigravity di staging telah
+  selesai pada Step 7.4A; ChatGPT dan Gemini tetap BLOCKED.
 - Tidak ada penulisan ulang migration Step 2–6 atau pemindahan memory/perception
   Syzeline. Hak akses Syzeline/Cryavelle tidak diwariskan ke Reina.
 - Mengganti instruksi `GEMINI.md` atau nama tampilan tidak mengubah caller
@@ -177,7 +183,8 @@ migration lama, atau fixture IDs. Gunakan insert biasa dalam transaksi, bukan
 upsert yang menimpa konflik. Periksa mapping sebelum/sesudah; unique constraint
 harus menggagalkan identifier yang sudah terikat. Simpan catatan perubahan
 terbatas agar pembatalan hanya menghapus binding yang benar-benar baru dibuat.
-Tidak ada binding nyata yang ditambahkan pada Step 7 ini.
+Tidak ada binding nyata yang ditambahkan pada penutupan Step 7 awal; satu binding
+staging Antigravity yang telah diverifikasi ditambahkan pada Step 7.4A.
 
 ## Fixture dan urutan uji
 
@@ -195,7 +202,7 @@ otomatis.
 | Pemeriksaan                            | Ekspektasi                                                             |
 | -------------------------------------- | ---------------------------------------------------------------------- |
 | ChatGPT context                        | surface `chatgpt`, persona `syzeline`                                  |
-| Antigravity context                    | Target final `antigravity → reina`; live tetap belum diverifikasi      |
+| Antigravity context                    | surface `antigravity`, persona `reina` (live staging VERIFIED di Step 7.4A) |
 | Gemini context                         | surface `gemini`, persona `cryavelle`                                  |
 | Baca event                             | Kedua persona menerima event ID dan fakta yang sama                    |
 | Perception sendiri                     | Owner = reader, `access_basis: owner`                                  |
@@ -244,31 +251,29 @@ mentah.
 
 ## Rollout readiness matrix
 
-Kolom hasil membedakan koneksi asli dari contract test. Status surface asli
-adalah BLOCKED; keberhasilan fixture di kolom lain tidak menaikkan statusnya.
+Kolom hasil membedakan koneksi asli dari contract test. Rollout gate keseluruhan
+tetap tertutup selama masih ada surface asli yang BLOCKED; keberhasilan fixture
+atau satu surface tidak menaikkan status surface lain.
 
 | Surface     | Auth verified                                             | Real client identity | Persona resolution                                                | Read-only MCP        | Visibility                                                                                               | Status  |
 | ----------- | --------------------------------------------------------- | -------------------- | ----------------------------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------- | ------- |
-| ChatGPT     | OAuth/JWT hosted staging dengan fixture teruji; aplikasi asli belum diamati | Belum diketahui | Fixture `chatgpt → syzeline`; asli belum terbukti | Hosted fixture lulus | Private/cross-read/account isolation lulus | BLOCKED |
-| Antigravity | OAuth/JWT hosted staging dengan fixture teruji; aplikasi asli belum diamati | Belum diketahui | Fixture `antigravity → reina`; asli belum terbukti | Hosted fixture lulus | Default deny, explicit grant, owner/provenance, revoke, account isolation lulus tanpa perception Reina | BLOCKED |
-| Gemini      | OAuth/JWT hosted staging dengan fixture teruji; aplikasi asli belum diamati | Belum diketahui | Fixture `gemini → cryavelle`; asli belum terbukti | Hosted fixture lulus | Private/cross-read/account isolation lulus | BLOCKED |
+| ChatGPT     | OAuth/JWT hosted staging dengan fixture teruji; aplikasi asli belum diamati | Belum diketahui | Fixture `chatgpt → syzeline`; asli belum terbukti | Hosted fixture lulus | Private/cross-read/account isolation lulus (fixture) | BLOCKED |
+| Antigravity | Hosted OAuth/PKCE `S256` + RFC 8707 `resource` + `aud` dari aplikasi Antigravity asli lulus | Terdaftar & terverifikasi di staging (`public`, `none`, callback resmi) | Live aplikasi asli `antigravity → reina` lulus (tahan spoof `GEMINI.md` & argumen) | Live `constellia-staging` 3 read tools lulus | Pre-binding deny, default deny, perception-only deny, explicit grant, owner/provenance, revoke grant & binding, serta cross-account isolation lulus | VERIFIED (staging) |
+| Gemini      | OAuth/JWT hosted staging dengan fixture teruji; aplikasi asli belum diamati | Belum diketahui | Fixture `gemini → cryavelle`; asli belum terbukti | Hosted fixture lulus | Private/cross-read/account isolation lulus (fixture) | BLOCKED |
 
 Tingkat bukti:
 
-1. Surface asli VERIFIED: belum ada.
-2. Gateway/OAuth lokal nyata: authorization-code/PKCE, signature/expiry,
-   PostgREST, MCP HTTP, dan PostgreSQL dijalankan di CI; client/platform adalah
-   fixture. Kategori kontrak lokal PARTIALLY VERIFIED terhadap tujuan live.
-   Kini ditambah smoke OAuth/MCP/PostgREST hosted staging yang lulus; kategori
-   client tetap fixture, bukan aplikasi ChatGPT/Gemini/Antigravity asli.
+1. Surface asli VERIFIED (staging): **Antigravity (`antigravity → reina`)** pada
+   Step 7.4A. Lihat [bukti live Antigravity](ANTIGRAVITY_STAGING_VERIFICATION.md).
+   Tidak mengklaim platform attestation kriptografis dari client ID publik.
+2. Gateway/OAuth lokal & hosted fixture: authorization-code/PKCE, signature/expiry,
+   PostgREST, MCP HTTP, dan PostgreSQL dijalankan di CI serta hosted smoke staging;
+   kategori untuk ChatGPT dan Gemini tetap fixture, bukan aplikasi asli.
 3. SIMULATED: auth context PGlite dan RPC mock pada unit test; spoof metadata
    signed-container tidak diklaim sebagai percobaan dari aplikasi asli.
-4. BLOCKED: ketiga surface asli karena enrollment/connection asli belum tersedia.
-   Backend staging dan UI login/consent hosted telah diuji dengan fixture.
-   Keputusan identity Antigravity sudah selesai;
-   verifikasi live Reina tetap belum dilakukan. NOT TESTED: consent dan
-   perilaku UI/model dari aplikasi asli. Tidak ada klaim platform attestation
-   dari client ID.
+4. BLOCKED: surface asli **ChatGPT (`syzeline`)** dan **Gemini (`cryavelle`)**
+   karena enrollment/connection asli belum tersedia. NOT TESTED pada keduanya:
+   consent dan perilaku UI/model dari aplikasi asli.
 
 Step 7 boleh ditutup sebagai laporan verifikasi parsial dengan blocker jelas,
 sesuai exit criteria pengguna; ini tidak membuka rollout gate. Jangan menaikkan
