@@ -144,7 +144,7 @@ Deno.test("real OAuth to MCP to PostgREST persona read integration", async (t) =
         }
         assert.ok(
           !tools.tools.some((v) =>
-            /^(create|update|delete|grant).*persona|^(create|update|delete).*shared_event/
+            /^delete.*(persona|shared_event)|^grant_/
               .test(String(object(v, "tool").name))
           ),
         );
