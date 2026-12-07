@@ -193,7 +193,9 @@ export function personaWriteAdapter(
   async function callRpc(
     rpc: string,
     params: Record<string, unknown>,
-  ): Promise<{ claims: z.output<typeof verifiedClaimsSchema>; data: unknown } | null> {
+  ): Promise<
+    { claims: z.output<typeof verifiedClaimsSchema>; data: unknown } | null
+  > {
     const claims = verifyClaims(verifiedClaims);
     if (!claims) return null;
     const { data, error } = await supabase.rpc(rpc, params);
@@ -576,7 +578,10 @@ export function personaWriteAdapter(
         }
         if (parsed.status === "consensus_pending") {
           return errText(
-            `Konsensus belum lengkap untuk versi ${parsed.current_version}. Menunggu persetujuan: ${parsed.pending_approvers.join(", ") || "tidak ada required_approvers"}.`,
+            `Konsensus belum lengkap untuk versi ${parsed.current_version}. Menunggu persetujuan: ${
+              parsed.pending_approvers.join(", ") ||
+              "tidak ada required_approvers"
+            }.`,
           );
         }
         return output({

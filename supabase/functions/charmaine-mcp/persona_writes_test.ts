@@ -100,7 +100,10 @@ Deno.test("personaWriteAdapter: rejects mismatched subject from RPC response", a
       rpc: () =>
         Promise.resolve({
           data: {
-            caller: { ...caller, subject_id: "99999999-9999-4999-8999-999999999999" },
+            caller: {
+              ...caller,
+              subject_id: "99999999-9999-4999-8999-999999999999",
+            },
             total: 0,
             events: [],
           },

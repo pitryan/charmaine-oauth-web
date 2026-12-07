@@ -89,7 +89,9 @@ Deno.test("Step 8: multi-persona write path, consensus, isolation, and rollback"
       fnSql: string,
       params: unknown[] = [],
     ): Promise<T | null> => {
-      const res = await asAuth(() => db.query<{ res: T | null }>(fnSql, params));
+      const res = await asAuth(() =>
+        db.query<{ res: T | null }>(fnSql, params)
+      );
       return res.rows[0]?.res ?? null;
     };
 
@@ -125,7 +127,9 @@ Deno.test("Step 8: multi-persona write path, consensus, isolation, and rollback"
 
     // 2. Cryavelle can read/list the event, but cannot approve it (not in required_approvers).
     await setCaller("client-gemini");
-    const cryList = await rpc<{ total: number; events: { event_id: string }[] }>(
+    const cryList = await rpc<
+      { total: number; events: { event_id: string }[] }
+    >(
       "select public.runtime_list_shared_events(null, $1, 20, 0) as res",
       ["Pelita"],
     );
@@ -187,7 +191,10 @@ Deno.test("Step 8: multi-persona write path, consensus, isolation, and rollback"
       event: { version: number; approved_by_for_current_version: string[] };
     }>(
       "select public.runtime_update_shared_event($1, 1, $2, null, false, null, false, null, null, false) as res",
-      [eventId, "Pertemuan pertama Syzeline dan Reina di gerbang Sekolah Pelita."],
+      [
+        eventId,
+        "Pertemuan pertama Syzeline dan Reina di gerbang Sekolah Pelita.",
+      ],
     );
     assert.equal(reinaEdit?.status, "ok");
     assert.equal(reinaEdit?.event.version, 2);
@@ -224,7 +231,11 @@ Deno.test("Step 8: multi-persona write path, consensus, isolation, and rollback"
     // 7. Perceptions remain independent & private by default.
     const syzPer = await rpc<{
       status: string;
-      perception: { perception_id: string; canon_status: string; version: number };
+      perception: {
+        perception_id: string;
+        canon_status: string;
+        version: number;
+      };
     }>(
       "select public.runtime_upsert_my_perception($1, $2, null, false) as res",
       [eventId, "Aku merasa sedikit canggung tapi senang bertemu Kak Reina."],
@@ -277,15 +288,25 @@ Deno.test("Step 8: multi-persona write path, consensus, isolation, and rollback"
     // Reina sees Syzeline's perception with owner_persona_id = syzeline, access_basis = explicit_grant.
     await setCaller("client-antigravity");
     const reinaPerListAfter = await rpc<{
-      perceptions: { owner_persona_id: string; reader_persona_id: string; access_basis: string }[];
+      perceptions: {
+        owner_persona_id: string;
+        reader_persona_id: string;
+        access_basis: string;
+      }[];
     }>(
       "select public.runtime_list_event_perceptions($1) as res",
       [eventId],
     );
     assert.equal(reinaPerListAfter?.perceptions.length, 1);
-    assert.equal(reinaPerListAfter?.perceptions[0].owner_persona_id, "syzeline");
+    assert.equal(
+      reinaPerListAfter?.perceptions[0].owner_persona_id,
+      "syzeline",
+    );
     assert.equal(reinaPerListAfter?.perceptions[0].reader_persona_id, "reina");
-    assert.equal(reinaPerListAfter?.perceptions[0].access_basis, "explicit_grant");
+    assert.equal(
+      reinaPerListAfter?.perceptions[0].access_basis,
+      "explicit_grant",
+    );
 
     // 8. Account isolation: other account cannot read/list/modify subject's event.
     await setCaller("client-chatgpt", other);
