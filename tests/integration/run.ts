@@ -143,6 +143,7 @@ async function writeProject(workdir: string, projectId: string) {
       "20261202030000_persona_access_boundary.sql",
       "20261202040000_persona_runtime_reads.sql",
       "20261203000000_reina_antigravity.sql",
+      "20261207000000_multi_persona_write_path.sql",
     ]
   ) {
     await Deno.copyFile(
@@ -177,6 +178,7 @@ async function writeProject(workdir: string, projectId: string) {
       "promote_memory.ts",
       "search_memories.ts",
       "persona_reads.ts",
+      "persona_writes.ts",
       "persona_tools.ts",
       "deno.json",
       "deno.lock",
