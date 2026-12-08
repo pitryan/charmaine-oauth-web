@@ -826,7 +826,8 @@ Deno.test("real local OAuth, MCP and two-user RLS", async (t) => {
       const login = await passwordLogin(config, config.users.a);
       const plain = new McpClient(config, login);
       await plain.initialize();
-      await expectList(plain, {}, []);
+      const plainRead = await plain.toolResult("list_memories", {});
+      assert.equal(plainRead.isError, true);
       const plainWrite = await plain.toolResult("create_memory", {
         idempotency_key: "22222222-2222-4222-8222-222222222222",
         title: "Password-only write",
