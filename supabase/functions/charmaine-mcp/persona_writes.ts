@@ -325,6 +325,11 @@ export function personaWriteAdapter(
             caller: callerSchema,
             current_version: z.number().int().min(1),
           }).strict(),
+          z.object({
+            status: z.literal("required_approver_removal_denied"),
+            caller: callerSchema,
+            blocked_personas: z.array(identifier),
+          }).strict(),
         ]).parse(res.data);
         if (!callerMatchesClaims(parsed.caller, res.claims)) return denied();
         if (parsed.status === "version_conflict") {
@@ -335,6 +340,13 @@ export function personaWriteAdapter(
         if (parsed.status === "canon_reopen_required") {
           return errText(
             "Event sudah berstatus canon. Sertakan confirm_reopen_canon: true untuk mengoreksinya kembali menjadi draft.",
+          );
+        }
+        if (parsed.status === "required_approver_removal_denied") {
+          return errText(
+            `Tidak dapat mencoret required_approvers lain secara sepihak: ${
+              parsed.blocked_personas.join(", ")
+            }.`,
           );
         }
         if (
@@ -419,6 +431,11 @@ export function personaWriteAdapter(
             status: z.literal("canon_reopen_required"),
             caller: callerSchema,
             current_version: z.number().int().min(1),
+          }).strict(),
+          z.object({
+            status: z.literal("required_approver_removal_denied"),
+            caller: callerSchema,
+            blocked_personas: z.array(identifier),
           }).strict(),
         ]).parse(res.data);
         if (!callerMatchesClaims(parsed.caller, res.claims)) return denied();

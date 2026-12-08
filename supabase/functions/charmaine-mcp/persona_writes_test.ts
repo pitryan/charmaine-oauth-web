@@ -92,6 +92,28 @@ Deno.test("personaWriteAdapter: surfaces version_conflict and consensus_pending 
   });
   assert.equal(pending.isError, true);
   assert.match(pending.content[0].text, /Menunggu persetujuan: syzeline/);
+
+  const removalDeniedAdapter = personaWriteAdapter(
+    {
+      rpc: () =>
+        Promise.resolve({
+          data: {
+            status: "required_approver_removal_denied",
+            caller,
+            blocked_personas: ["syzeline"],
+          },
+          error: null,
+        }),
+    } as never,
+    claims,
+  );
+  const removalDenied = await removalDeniedAdapter.updateEvent({
+    event_id: eventId,
+    expected_version: 1,
+    required_approvers: ["reina"],
+  });
+  assert.equal(removalDenied.isError, true);
+  assert.match(removalDenied.content[0].text, /syzeline/);
 });
 
 Deno.test("personaWriteAdapter: rejects mismatched subject from RPC response", async () => {

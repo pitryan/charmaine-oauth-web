@@ -200,6 +200,21 @@ Deno.test("Step 8: multi-persona write path, consensus, isolation, and rollback"
     assert.equal(reinaEdit?.event.version, 2);
     assert.deepEqual(reinaEdit?.event.approved_by_for_current_version, []);
 
+    const migration81 = await sql(
+      "../../supabase/migrations/20261208000000_protect_required_approvers.sql",
+    );
+    await db.exec(migration81);
+
+    // 5b. Unilateral removal of another required_approver is denied.
+    const removeSyz = await rpc<
+      { status: string; blocked_personas: string[] }
+    >(
+      "select public.runtime_update_shared_event($1, 2, null, null, false, null, false, null, $2, false) as res",
+      [eventId, ["reina"]],
+    );
+    assert.equal(removeSyz?.status, "required_approver_removal_denied");
+    assert.deepEqual(removeSyz?.blocked_personas, ["syzeline"]);
+
     // 6. Both Reina and Syzeline approve v2 -> canonize succeeds with persona_reported assurance.
     const reinaApp2 = await rpc<{ status: string }>(
       "select public.runtime_approve_shared_event($1, 2, null) as res",
