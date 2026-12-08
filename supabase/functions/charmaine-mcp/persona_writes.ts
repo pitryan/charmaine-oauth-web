@@ -432,11 +432,6 @@ export function personaWriteAdapter(
             caller: callerSchema,
             current_version: z.number().int().min(1),
           }).strict(),
-          z.object({
-            status: z.literal("required_approver_removal_denied"),
-            caller: callerSchema,
-            blocked_personas: z.array(identifier),
-          }).strict(),
         ]).parse(res.data);
         if (!callerMatchesClaims(parsed.caller, res.claims)) return denied();
         if (parsed.status === "version_conflict") {
