@@ -351,7 +351,29 @@ Deno.test("Step 8: multi-persona write path, consensus, isolation, and rollback"
     )).rows;
     assert.deepEqual(legacyAfter, legacyBefore);
 
-    // 10. Guarded rollback removes Step 8 cleanly.
+    // 10. Guarded rollback refuses populated Step 8 tables/metadata without data loss.
+    const auditBefore = (await db.query<{ count: string }>(
+      "select count(*)::text as count from public.constellia_audit_log",
+    )).rows[0].count;
+    assert.ok(Number(auditBefore) > 0);
+    await assert.rejects(() => db.exec(rollback));
+    await db.exec("rollback");
+    const auditAfterRefusal = (await db.query<{ count: string }>(
+      "select count(*)::text as count from public.constellia_audit_log",
+    )).rows[0].count;
+    assert.equal(auditAfterRefusal, auditBefore);
+
+    // After intentional disposal of Step 8 rows/metadata, clean rollback succeeds.
+    await db.exec(
+      `delete from public.constellia_audit_log;
+       delete from public.shared_event_approvals;
+       delete from public.shared_event_required_approvers;
+       delete from public.persona_perception_grants;
+       delete from public.persona_perceptions;
+       delete from public.shared_event_persona_grants;
+       delete from public.shared_event_access;
+       delete from public.shared_events;`,
+    );
     await db.exec(rollback);
     const step8Tables = (await db.query<{ n: string }>(
       "select relname as n from pg_class where relnamespace='public'::regnamespace and relname in ('shared_event_required_approvers','shared_event_approvals','constellia_audit_log')",

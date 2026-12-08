@@ -278,16 +278,21 @@ Deno.test("shared events lifecycle preserves legacy and registry", async (t) => 
             .rows,
           events,
         );
-        await db.exec(
-          "create table future_perceptions(event_id uuid references shared_events)",
-        );
-        await expectSqlError(() => db.exec(eventRollback), "2BP01");
+        // Populated table rollback must abort atomically with SQLSTATE 55000.
+        await expectSqlError(() => db.exec(eventRollback), "55000");
         await db.exec("rollback");
         assert.deepEqual(
           (await db.query("select * from shared_events order by event_id"))
             .rows,
           events,
         );
+        // Empty table with dependent FK still aborts with SQLSTATE 2BP01.
+        await db.exec("delete from shared_events");
+        await db.exec(
+          "create table future_perceptions(event_id uuid references shared_events)",
+        );
+        await expectSqlError(() => db.exec(eventRollback), "2BP01");
+        await db.exec("rollback");
         await unchanged();
         await db.exec("drop table future_perceptions");
       },

@@ -418,6 +418,26 @@ Deno.test("Step 5.1 & 5.2: legacy default-deny guard, per-persona private memori
     assert.equal(afterDelete?.total, 0);
 
     // --- ROLLBACK VERIFICATION ---
+    // Populated persona_memories must refuse rollback atomically without data loss.
+    await db.query(
+      `insert into public.persona_memories (
+         owner_issuer, owner_subject_id, persona_id, memory_key, title, memory_text
+       ) values ($1, $2, 'reina', 'mem_reina_rollback_guard', 'Rollback Guard Row', 'Baris uji proteksi rollback populated.')`,
+      ["https://auth.example.test", subject],
+    );
+    const beforePopulatedRollback = (await db.query<{ count: string }>(
+      "select count(*)::text as count from public.persona_memories",
+    )).rows[0].count;
+    assert.equal(Number(beforePopulatedRollback), 1);
+    await assert.rejects(() => db.exec(step52Rollback));
+    await db.exec("rollback");
+    const afterPopulatedRollback = (await db.query<{ count: string }>(
+      "select count(*)::text as count from public.persona_memories",
+    )).rows[0].count;
+    assert.equal(afterPopulatedRollback, beforePopulatedRollback);
+
+    // After intentional disposal of reviewed rows, empty rollback succeeds cleanly.
+    await db.exec("delete from public.persona_memories");
     await db.exec(step52Rollback);
     await db.exec(step51Rollback);
 

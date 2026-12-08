@@ -10,7 +10,7 @@ Verified staging reference: `vaadbtzszqdirjbptrnd`
 
 ## 1. Purpose & Decision Gate
 
-This document defines the exact, zero-downtime rollout sequence, read-only preflight checks, fallback strategy, and multi-layer rollback procedures for bringing Constellia-Mentis (Option 4A: Steps 2–8 and Stage 5.1–5.3) to production.
+This document defines the ordered rollout sequence (targeting minimal/zero downtime, subject to staging compatibility verification of old Edge Function + new DB), read-only preflight checks, fallback strategy, and multi-layer rollback procedures for bringing Constellia-Mentis (Option 4A: Steps 2–8 and Stage 5.1–5.3) to production.
 
 **Hard guardrails before Stage 6 sign-off:**
 1. **Do NOT merge `constellia/multi-persona-v1` into `main` prematurely.** Merging into `main` triggers [deploy-charmaine-mcp.yml](../.github/workflows/deploy-charmaine-mcp.yml), which automatically deploys `supabase/functions/charmaine-mcp` to production (`qagkpcxikmpsgisqkqsy`).
@@ -43,9 +43,9 @@ Execute these checks before touching production schema or merging `main`:
 
 ---
 
-## 3. Phase 1 — Ordered Additive Schema Rollout (Zero-Downtime Sequence)
+## 3. Phase 1 — Ordered Additive Schema Rollout (Binding-Before-Guard Sequence)
 
-Apply migrations in **two sub-batches** separated by the OAuth binding registration step so Syzeline never experiences a lockout window:
+Apply migrations in **two sub-batches** separated by the OAuth binding registration step so Syzeline does not experience a lockout window. Before production execution, verify compatibility of the previous `charmaine-mcp` Edge Function running against the newly migrated database on staging (target: minimal/zero downtime, not an unproven assumption):
 
 ### Batch 1A — Multi-Persona Foundation (Zero impact on legacy `charmaine_memories`)
 1. `20261202000000_persona_identities.sql`
@@ -93,21 +93,28 @@ Verify the inserted rows exist with `is_active = true` and resolve to `persona_i
 
 ---
 
-## 5. Phase 3 — Decoupled Lossless Data Migration & Shared-Event Curation (Separate Approval)
+## 5. Phase 3 — Decoupled Cutover, Lossless Migration & Shared-Event Curation (Separate Approval)
 
-Only execute after Phase 2 is confirmed stable in daily use and Pitryan approves starting data migration:
+Only execute after Phase 2 is confirmed stable in daily use and Pitryan approves starting data migration. Because `charmaine_memories` and `persona_memories` can otherwise receive independent writes (and `ON CONFLICT (legacy_source_id) DO NOTHING` does not reconcile post-copy edits), Phase 3 MUST follow an explicit write/read cutover:
 
-1. **Copy legacy rows 1:1 into `persona_memories` (`persona_id = 'syzeline'`):**
-   - Run `migrateLegacySyzelineMemories` from [legacy_migration.ts](../tools/staging/legacy_migration.ts) with `ownerIssuer = 'https://qagkpcxikmpsgisqkqsy.supabase.co/auth/v1'`.
-   - Run `verifyLosslessMigration` immediately afterward and require:
-     - `passed === true`
-     - `legacy_immutable === true`
-     - `missing_legacy_ids.length === 0`
-     - `unexpected_target_legacy_ids.length === 0`
-     - `diffs.length === 0`
-2. **Keep `public.charmaine_memories` intact as fallback:**
-   - Do not drop, truncate, or mutate `charmaine_memories` until Syzeline's `persona_memories` workflow has been verified in production over an agreed soaking period and Pitryan explicitly authorizes retirement.
-3. **Curate `shared_events` candidates separately:**
+1. **Brief Write Maintenance Window & Single Authoritative Source:**
+   - Announce/observe a short write pause for Syzeline's memory writes (`create_memory` / `promote_memory` / `correct_memory` / `delete_memory` and `*_my_memory`) so neither store drifts during copy + verification.
+   - Verify no target collisions exist in `persona_memories` (for `(owner_issuer, owner_subject_id, persona_id, memory_key)` and `idempotency_key`).
+2. **Transactional Copy + Fail-Closed Lossless Verification (`charmaine_memories` -> `persona_memories`):**
+   - Capture `preHash = await snapshotLegacyTable(db)` inside the cutover window.
+   - Run `migrateLegacySyzelineMemories` from [legacy_migration.ts](../tools/staging/legacy_migration.ts) inside a transaction with:
+     - `ownerIssuer = 'https://qagkpcxikmpsgisqkqsy.supabase.co/auth/v1'`
+     - explicit `ownerSubjectIds: ['<PITRYAN_PROD_SUBJECT_ID>']` and `requireExplicitOwnerScope: true`
+   - Run `verifyLosslessMigration` **before committing**, with:
+     - mandatory `expectedLegacySnapshotSha256: preHash` (fail-closed if omitted or mismatched)
+     - `requireExplicitOwnerScope: true`
+     - `redactSensitiveValues: true` (default) so private `memory_text`, `title`, `details`, and `emotion` never enter production logs
+   - Require `passed === true`, `legacy_immutable === true`, `missing_legacy_ids.length === 0`, `unexpected_target_legacy_ids.length === 0`, and `diffs.length === 0`. **Abort and rollback the transaction if any check fails.**
+3. **Client Cutover & Reconciliation Boundary:**
+   - After commit succeeds, designate `persona_memories` (`*_my_memory`) as the authoritative write/read store for Syzeline's new personal memories.
+   - Keep `public.charmaine_memories` intact as an unmutated fallback (do not delete or drop it without separate explicit approval from Pitryan).
+   - If a rollback to legacy is ever required **after** `persona_memories` has already accepted new production writes, do NOT overwrite or drop `persona_memories`; run an explicit reconciliation/export of post-cutover rows first.
+4. **Curate `shared_events` candidates separately:**
    - Run `curateSharedEventCandidates` in read-only dry-run mode first.
    - Review every candidate and every skipped reason with Pitryan and Syzeline before creating any `draft` `shared_events`, following the 6 privacy and provenance rules in [LEGACY_MIGRATION_DRY_RUN.md](./LEGACY_MIGRATION_DRY_RUN.md).
 
@@ -117,16 +124,18 @@ Only execute after Phase 2 is confirmed stable in daily use and Pitryan approves
 
 Choose the smallest rollback layer that resolves an incident:
 
-### Level 1 — Fast Fallback for Legacy Access Lockout (Seconds)
+### Level 1 — Fast Recovery for Missing Syzeline OAuth Binding (Preferred, No Isolation Weakening)
 If a legitimate Syzeline OAuth client was missed during Phase 0 inventory:
-- **Preferred fix (no rollback needed):** insert the missing `(issuer, client_id, 'chatgpt')` row into `public.persona_client_bindings`. Access recovers immediately on the next request.
-- **Emergency guard rollback:** run `supabase/rollbacks/20261208010000_guard_legacy_charmaine_memories.sql` to restore pre-Step 5.1 RLS policies and RPCs on `charmaine_memories` while leaving `persona_memories` and all other tables untouched.
+- **Preferred fix (immediate, zero isolation weakening):** verify the client belongs to Syzeline/Pitryan and insert the missing `(issuer, client_id, 'chatgpt')` row into `public.persona_client_bindings`. Both `legacy_guard.ts` (MCP layer) and DB RLS/RPCs recover on the next request.
+- **Important warning about SQL-only rollback:** running `supabase/rollbacks/20261208010000_guard_legacy_charmaine_memories.sql` **alone will NOT restore MCP callers** if the new `charmaine-mcp` Edge Function (with `legacy_guard.ts`) is still deployed. Any guard rollback MUST be coordinated across both the Edge Function (Level 2) and SQL (Level 1/3), and must never weaken cross-persona isolation.
 
-### Level 2 — Revert `charmaine-mcp` Edge Function
-- Revert the merge commit on `main` (or dispatch `deploy-charmaine-mcp.yml` from the last known good commit) to restore the previous Edge Function bundle.
+### Level 2 — Coordinated Edge Function + Guard Rollback
+- Revert the merge commit on `main` (or dispatch `deploy-charmaine-mcp.yml` from the last known good pre-Step 5.1 commit) to restore the previous `charmaine-mcp` Edge Function bundle **together with** `supabase/rollbacks/20261208010000_guard_legacy_charmaine_memories.sql` if reverting the Step 5.1 legacy guard.
 
-### Level 3 — Full Reverse Schema Rollback (Empty/Clean Multi-Persona Tables)
-Execute rollback scripts in strict reverse order from `supabase/rollbacks/`:
+### Level 3 — Full Reverse Schema Rollback (Empty Multi-Persona Tables ONLY)
+**WARNING:** Full reverse schema rollback is **NOT a safe rollback path for a populated production database.** Every destructive rollback script enforces an atomic `ACCESS EXCLUSIVE` lock + empty-table / metadata precheck and will abort with SQLSTATE `55000` if rows exist. For populated production tables, use **forward-fix** or **Level 4 (PITR)** after exporting data.
+
+For clean/empty rollbacks only, execute scripts in strict reverse order from `supabase/rollbacks/`:
 1. `20261208020000_persona_memories.sql`
 2. `20261208010000_guard_legacy_charmaine_memories.sql`
 3. `20261207000000_multi_persona_write_path.sql` *(also removes the `runtime_update_shared_event` update from `20261208000000_protect_required_approvers.sql`)*

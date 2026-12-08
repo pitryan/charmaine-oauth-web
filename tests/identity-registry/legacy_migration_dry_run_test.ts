@@ -455,6 +455,44 @@ Deno.test("Step 5.3 negative tests: verifier catches field drift, missing row, a
       .map((d) => d.field)
       .sort();
     assert.deepEqual(driftFields, ["canon_status", "details"]);
+    // Sensitive fields like details must be redacted by default so private text never leaks to logs
+    const detailsDiff = driftReport.diffs.find(
+      (d) =>
+        d.memory_key === "legacy-told-by-pit-draft" && d.field === "details",
+    );
+    assert.ok(detailsDiff);
+    assert.match(
+      String(detailsDiff.expected),
+      /^\[redacted len=\d+ sha256=[0-9a-f]{12}\]$/,
+    );
+    assert.match(
+      String(detailsDiff.actual),
+      /^\[redacted len=\d+ sha256=[0-9a-f]{12}\]$/,
+    );
+
+    // Negative 1b: requireExplicitOwnerScope rejects omitted/empty ownerSubjectIds
+    await assert.rejects(() =>
+      migrateLegacySyzelineMemories(db, {
+        ownerIssuer: issuer,
+        requireExplicitOwnerScope: true,
+      })
+    );
+    await assert.rejects(() =>
+      verifyLosslessMigration(db, {
+        ownerIssuer: issuer,
+        ownerSubjectIds: [],
+        requireExplicitOwnerScope: true,
+        expectedLegacySnapshotSha256: initialSnapshot,
+      })
+    );
+
+    // Negative 1c: Missing/invalid expectedLegacySnapshotSha256 fails closed
+    const missingHashReport = await verifyLosslessMigration(db, {
+      ownerIssuer: issuer,
+      expectedLegacySnapshotSha256: "",
+    });
+    assert.equal(missingHashReport.passed, false);
+    assert.equal(missingHashReport.legacy_immutable, false);
 
     // Negative 2: Delete one migrated row -> missing_legacy_ids must catch it
     await db.query(

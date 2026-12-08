@@ -440,10 +440,10 @@ Deno.test("persona perceptions preserve sources and keep persona attribution exp
             "update public.persona_identities set persona_id = 'renamed_cryavelle' where persona_id = 'cryavelle'",
           ]
         ) await expectSqlError(() => db.exec(sql), "23001");
-        for (const parentRollback of [identityRollback, eventRollback]) {
-          await expectSqlError(() => db.exec(parentRollback), "2BP01");
-          await db.exec("rollback");
-        }
+        await expectSqlError(() => db.exec(identityRollback), "2BP01");
+        await db.exec("rollback");
+        await expectSqlError(() => db.exec(eventRollback), "55000");
+        await db.exec("rollback");
         assert.deepEqual(await perceptions(db), before);
         await unchanged();
       },

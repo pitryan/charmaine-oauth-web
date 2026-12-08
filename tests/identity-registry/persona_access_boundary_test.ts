@@ -594,7 +594,7 @@ Deno.test("historical Step 5: caller identity and visibility preserve Step 2-4 a
         for (let i = 0; i < previousRollbacks.length; i++) {
           await rejects(
             () => db.exec(previousRollbacks[i]),
-            i === 2 ? "55000" : "2BP01",
+            i >= 1 ? "55000" : "2BP01",
           );
           await db.exec("rollback");
         }

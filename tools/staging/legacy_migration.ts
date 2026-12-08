@@ -65,6 +65,12 @@ export interface PersonaMemoryRow {
 export interface MigrationOptions {
   ownerIssuer: string;
   ownerSubjectIds?: string[];
+  requireExplicitOwnerScope?: boolean;
+}
+
+export interface VerifyLosslessOptions extends MigrationOptions {
+  expectedLegacySnapshotSha256: string;
+  redactSensitiveValues?: boolean;
 }
 
 export interface MigrationSkipRecord {
@@ -164,6 +170,36 @@ function assertValidIssuer(ownerIssuer: string): string {
   return trimmed;
 }
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
+const SENSITIVE_DIFF_FIELDS = new Set([
+  "title",
+  "memory_text",
+  "emotion",
+  "details",
+  "people",
+  "tags",
+]);
+
+function assertOwnerScope(options: MigrationOptions): string[] | undefined {
+  if (options.requireExplicitOwnerScope) {
+    if (!options.ownerSubjectIds || options.ownerSubjectIds.length === 0) {
+      throw new Error(
+        "Explicit non-empty ownerSubjectIds is required when requireExplicitOwnerScope is enabled",
+      );
+    }
+  }
+  if (options.ownerSubjectIds) {
+    for (const id of options.ownerSubjectIds) {
+      if (!UUID_RE.test(id)) {
+        throw new Error(`Invalid ownerSubjectId UUID: ${JSON.stringify(id)}`);
+      }
+    }
+  }
+  return options.ownerSubjectIds;
+}
+
 export function canonicalizeValue(value: unknown): unknown {
   if (value instanceof Date) {
     return value.toISOString();
@@ -242,8 +278,9 @@ export async function migrateLegacySyzelineMemories(
   options: MigrationOptions,
 ): Promise<DryRunMigrationResult> {
   const ownerIssuer = assertValidIssuer(options.ownerIssuer);
+  const ownerSubjectIds = assertOwnerScope(options);
   const beforeHash = await snapshotLegacyTable(db);
-  const legacyRows = await fetchLegacyMemories(db, options.ownerSubjectIds);
+  const legacyRows = await fetchLegacyMemories(db, ownerSubjectIds);
 
   const skipped: MigrationSkipRecord[] = [];
   let eligibleRows = 0;
@@ -341,21 +378,24 @@ export async function migrateLegacySyzelineMemories(
 
 export async function verifyLosslessMigration(
   db: QueryExecutor,
-  options: MigrationOptions & { expectedLegacySnapshotSha256?: string },
+  options: VerifyLosslessOptions,
 ): Promise<LosslessVerificationReport> {
   const ownerIssuer = assertValidIssuer(options.ownerIssuer);
+  const ownerSubjectIds = assertOwnerScope(options);
+  const redactSensitiveValues = options.redactSensitiveValues ?? true;
   const currentLegacyHash = await snapshotLegacyTable(db);
-  const legacyImmutable = options.expectedLegacySnapshotSha256 === undefined
-    ? true
-    : currentLegacyHash === options.expectedLegacySnapshotSha256;
+  const hasValidExpectedHash =
+    typeof options.expectedLegacySnapshotSha256 === "string" &&
+    SHA256_HEX_RE.test(options.expectedLegacySnapshotSha256);
+  const legacyImmutable = hasValidExpectedHash &&
+    currentLegacyHash === options.expectedLegacySnapshotSha256;
 
-  const legacyRows = (await fetchLegacyMemories(db, options.ownerSubjectIds))
+  const legacyRows = (await fetchLegacyMemories(db, ownerSubjectIds))
     .filter((row) => row.perspective === "charmaine");
 
-  const targetRes =
-    options.ownerSubjectIds && options.ownerSubjectIds.length > 0
-      ? await db.query<PersonaMemoryRow>(
-        `select memory_id, legacy_source_id, owner_issuer, owner_subject_id,
+  const targetRes = ownerSubjectIds && ownerSubjectIds.length > 0
+    ? await db.query<PersonaMemoryRow>(
+      `select memory_id, legacy_source_id, owner_issuer, owner_subject_id,
               persona_id, memory_key, shared_event_id, title, memory_text,
               period, school_year, event_year, category, people, tags,
               emotion, clarity, origin, canon_status, importance, details,
@@ -366,10 +406,10 @@ export async function verifyLosslessMigration(
           and legacy_source_id is not null
           and owner_subject_id = any($2::uuid[])
         order by legacy_source_id asc`,
-        [ownerIssuer, options.ownerSubjectIds],
-      )
-      : await db.query<PersonaMemoryRow>(
-        `select memory_id, legacy_source_id, owner_issuer, owner_subject_id,
+      [ownerIssuer, ownerSubjectIds],
+    )
+    : await db.query<PersonaMemoryRow>(
+      `select memory_id, legacy_source_id, owner_issuer, owner_subject_id,
               persona_id, memory_key, shared_event_id, title, memory_text,
               period, school_year, event_year, category, people, tags,
               emotion, clarity, origin, canon_status, importance, details,
@@ -379,8 +419,8 @@ export async function verifyLosslessMigration(
           and persona_id = 'syzeline'
           and legacy_source_id is not null
         order by legacy_source_id asc`,
-        [ownerIssuer],
-      );
+      [ownerIssuer],
+    );
 
   const sourceById = new Map<string, LegacyMemoryRow>();
   for (const row of legacyRows) {
@@ -405,78 +445,94 @@ export async function verifyLosslessMigration(
       continue;
     }
 
-    const pushDiff = (field: string, expected: unknown, actual: unknown) => {
+    const formatDiffValue = async (
+      field: string,
+      value: unknown,
+    ): Promise<unknown> => {
+      if (!redactSensitiveValues || !SENSITIVE_DIFF_FIELDS.has(field)) {
+        return value;
+      }
+      const serialized = canonicalJson(value);
+      const digest = (await sha256Hex(serialized)).slice(0, 12);
+      return `[redacted len=${serialized.length} sha256=${digest}]`;
+    };
+
+    const pushDiff = async (
+      field: string,
+      expected: unknown,
+      actual: unknown,
+    ) => {
       diffs.push({
         legacy_id: src.id,
         memory_key: src.memory_key,
         field,
-        expected,
-        actual,
+        expected: await formatDiffValue(field, expected),
+        actual: await formatDiffValue(field, actual),
       });
     };
 
     if (tgt.legacy_source_id !== src.id) {
-      pushDiff("legacy_source_id", src.id, tgt.legacy_source_id);
+      await pushDiff("legacy_source_id", src.id, tgt.legacy_source_id);
     }
     if (tgt.owner_issuer !== ownerIssuer) {
-      pushDiff("owner_issuer", ownerIssuer, tgt.owner_issuer);
+      await pushDiff("owner_issuer", ownerIssuer, tgt.owner_issuer);
     }
     if (tgt.owner_subject_id !== src.owner_id) {
-      pushDiff("owner_subject_id", src.owner_id, tgt.owner_subject_id);
+      await pushDiff("owner_subject_id", src.owner_id, tgt.owner_subject_id);
     }
     if (tgt.persona_id !== "syzeline") {
-      pushDiff("persona_id", "syzeline", tgt.persona_id);
+      await pushDiff("persona_id", "syzeline", tgt.persona_id);
     }
     if (tgt.memory_key !== src.memory_key) {
-      pushDiff("memory_key", src.memory_key, tgt.memory_key);
+      await pushDiff("memory_key", src.memory_key, tgt.memory_key);
     }
     if (tgt.title !== src.title) {
-      pushDiff("title", src.title, tgt.title);
+      await pushDiff("title", src.title, tgt.title);
     }
     if (tgt.memory_text !== src.memory_text) {
-      pushDiff("memory_text", src.memory_text, tgt.memory_text);
+      await pushDiff("memory_text", src.memory_text, tgt.memory_text);
     }
     if (tgt.period !== src.period) {
-      pushDiff("period", src.period, tgt.period);
+      await pushDiff("period", src.period, tgt.period);
     }
     if (tgt.school_year !== src.school_year) {
-      pushDiff("school_year", src.school_year, tgt.school_year);
+      await pushDiff("school_year", src.school_year, tgt.school_year);
     }
     if (tgt.event_year !== src.event_year) {
-      pushDiff("event_year", src.event_year, tgt.event_year);
+      await pushDiff("event_year", src.event_year, tgt.event_year);
     }
     if (tgt.category !== src.category) {
-      pushDiff("category", src.category, tgt.category);
+      await pushDiff("category", src.category, tgt.category);
     }
     if (canonicalJson(tgt.people) !== canonicalJson(src.people)) {
-      pushDiff("people", src.people, tgt.people);
+      await pushDiff("people", src.people, tgt.people);
     }
     if (canonicalJson(tgt.tags) !== canonicalJson(src.tags)) {
-      pushDiff("tags", src.tags, tgt.tags);
+      await pushDiff("tags", src.tags, tgt.tags);
     }
     if (tgt.emotion !== src.emotion) {
-      pushDiff("emotion", src.emotion, tgt.emotion);
+      await pushDiff("emotion", src.emotion, tgt.emotion);
     }
     if (tgt.clarity !== src.clarity) {
-      pushDiff("clarity", src.clarity, tgt.clarity);
+      await pushDiff("clarity", src.clarity, tgt.clarity);
     }
     if (tgt.origin !== src.origin) {
-      pushDiff("origin", src.origin, tgt.origin);
+      await pushDiff("origin", src.origin, tgt.origin);
     }
     if (tgt.canon_status !== src.canon_status) {
-      pushDiff("canon_status", src.canon_status, tgt.canon_status);
+      await pushDiff("canon_status", src.canon_status, tgt.canon_status);
     }
     if (tgt.importance !== src.importance) {
-      pushDiff("importance", src.importance, tgt.importance);
+      await pushDiff("importance", src.importance, tgt.importance);
     }
     if (canonicalJson(tgt.details ?? {}) !== canonicalJson(src.details ?? {})) {
-      pushDiff("details", src.details ?? {}, tgt.details ?? {});
+      await pushDiff("details", src.details ?? {}, tgt.details ?? {});
     }
     if (
       normalizeTimestampMs(tgt.created_at) !==
         normalizeTimestampMs(src.created_at)
     ) {
-      pushDiff("created_at", src.created_at, tgt.created_at);
+      await pushDiff("created_at", src.created_at, tgt.created_at);
     }
   }
 
