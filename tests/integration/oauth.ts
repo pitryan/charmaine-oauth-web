@@ -10,6 +10,7 @@ export interface TestConfig {
   apiUrl: string;
   mcpUrl: string;
   publishableKey: string;
+  syzelineClientId?: string;
   users: { a: TestUser; b: TestUser };
 }
 export interface Tokens {

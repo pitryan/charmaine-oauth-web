@@ -19,6 +19,15 @@ import {
   updateSharedEventInput,
   upsertMyPerceptionInput,
 } from "./persona_writes.ts";
+import {
+  correctMyMemoryInput,
+  createMyMemoryInput,
+  deleteMyMemoryInput,
+  listMyMemoriesInput,
+  personaMemoryAdapter,
+  promoteMyMemoryInput,
+  searchMyMemoriesInput,
+} from "./persona_memories.ts";
 
 export function registerPersonaReadTools(
   server: McpServer,
@@ -26,6 +35,10 @@ export function registerPersonaReadTools(
 ) {
   const adapter = personaReadAdapter(context.supabase, context.jwtClaims);
   const writes = personaWriteAdapter(context.supabase, context.jwtClaims);
+  const personalMemories = personaMemoryAdapter(
+    context.supabase,
+    context.jwtClaims,
+  );
   server.registerTool("get_persona_context", {
     description:
       "Baca identitas caller dari autentikasi dan binding yang disetujui. Persona tidak dapat dipilih lewat prompt.",
@@ -156,4 +169,56 @@ export function registerPersonaReadTools(
       idempotentHint: true,
     },
   }, writes.canonizeMyPerception);
+  server.registerTool("search_my_memories", {
+    description:
+      "Cari ingatan autobiografis pribadi milik persona caller sendiri berdasarkan judul atau isi cerita (terisolasi per akun dan persona).",
+    inputSchema: searchMyMemoriesInput,
+    annotations: { readOnlyHint: true },
+  }, personalMemories.searchMyMemories);
+  server.registerTool("list_my_memories", {
+    description:
+      "Daftar ingatan autobiografis pribadi milik persona caller sendiri berdasarkan status, periode, tahun kejadian, tahun ajaran, kategori, jenis memori, atau tautan shared_event_id.",
+    inputSchema: listMyMemoriesInput,
+    annotations: { readOnlyHint: true },
+  }, personalMemories.listMyMemories);
+  server.registerTool("create_my_memory", {
+    description:
+      "Simpan ingatan autobiografis pribadi baru milik persona caller sendiri sebagai draft (Memory Contract v2: event, fact, atau state; opsional ditautkan ke shared_event_id tanpa membuka akses ke persona lain).",
+    inputSchema: createMyMemoryInput,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+    },
+  }, personalMemories.createMyMemory);
+  server.registerTool("promote_my_memory", {
+    description:
+      "Jadikan ingatan pribadi draft milik persona caller sendiri berstatus canon setelah konfirmasi eksplisit JADIKAN CANON.",
+    inputSchema: promoteMyMemoryInput,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+    },
+  }, personalMemories.promoteMyMemory);
+  server.registerTool("correct_my_memory", {
+    description:
+      "Koreksi ingatan pribadi milik persona caller sendiri dengan konfirmasi KOREKSI MEMORI; memori hasil koreksi kembali berstatus draft untuk ditinjau ulang.",
+    inputSchema: correctMyMemoryInput,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+    },
+  }, personalMemories.correctMyMemory);
+  server.registerTool("delete_my_memory", {
+    description:
+      "Hapus satu ingatan pribadi milik persona caller sendiri secara permanen setelah konfirmasi eksplisit HAPUS PERMANEN.",
+    inputSchema: deleteMyMemoryInput,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+    },
+  }, personalMemories.deleteMyMemory);
 }

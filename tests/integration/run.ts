@@ -1,6 +1,7 @@
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeMemories } from "./fixtures.ts";
+import { discovery, registerClient } from "./oauth.ts";
 import { bootstrapPersonaFixture } from "./persona_fixture.ts";
 import {
   API_URL,
@@ -145,6 +146,8 @@ async function writeProject(workdir: string, projectId: string) {
       "20261203000000_reina_antigravity.sql",
       "20261207000000_multi_persona_write_path.sql",
       "20261208000000_protect_required_approvers.sql",
+      "20261208010000_guard_legacy_charmaine_memories.sql",
+      "20261208020000_persona_memories.sql",
     ]
   ) {
     await Deno.copyFile(
@@ -180,6 +183,8 @@ async function writeProject(workdir: string, projectId: string) {
       "search_memories.ts",
       "persona_reads.ts",
       "persona_writes.ts",
+      "persona_memories.ts",
+      "legacy_guard.ts",
       "persona_tools.ts",
       "deno.json",
       "deno.lock",
@@ -262,11 +267,34 @@ async function bootstrap(status: Record<string, string>) {
     );
   }
   // The service-role key is deliberately excluded from the test process.
-  return {
+  const baseConfig = {
     apiUrl: API_URL,
     mcpUrl: `${API_URL}/functions/v1/charmaine-mcp`,
     publishableKey,
     users: { a, b },
+  };
+  const metadata = await discovery(baseConfig);
+  const syzelineClientId = await registerClient(baseConfig, metadata);
+  const bindRes = await localFetch(
+    `${API_URL}/rest/v1/persona_client_bindings`,
+    {
+      method: "POST",
+      headers: { ...headers, Prefer: "return=minimal" },
+      body: JSON.stringify([{
+        issuer: metadata.issuer,
+        client_id: syzelineClientId,
+        surface_id: "chatgpt",
+      }]),
+    },
+  );
+  if (!bindRes.ok) {
+    throw new Error(
+      `Local Syzeline client binding failed (${bindRes.status})`,
+    );
+  }
+  return {
+    ...baseConfig,
+    syzelineClientId,
   };
 }
 

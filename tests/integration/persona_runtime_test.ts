@@ -569,6 +569,7 @@ Deno.test("real OAuth to MCP to PostgREST persona read integration", async (t) =
         shared_event_access: { owner_subject_id: config.users.a.id },
         shared_event_persona_grants: { persona_id: "cryavelle" },
         persona_perception_grants: { grantee_persona_id: "cryavelle" },
+        persona_memories: { title: "Forbidden direct table write" },
       };
       // Target explicit fixture rows so safe-update guards do not reject a
       // blanket mutation before database privileges are actually evaluated.
@@ -581,6 +582,7 @@ Deno.test("real OAuth to MCP to PostgREST persona read integration", async (t) =
         shared_event_access: "shared_event_id=eq." + eventId,
         shared_event_persona_grants: "shared_event_id=eq." + eventId,
         persona_perception_grants: "perception_id=eq." + syzId,
+        persona_memories: "memory_key=eq.mem_none",
       };
       for (const [table, mutation] of Object.entries(mutations)) {
         for (
