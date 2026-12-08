@@ -210,7 +210,8 @@ async function rpc(
 Deno.test("real local OAuth, MCP and two-user RLS", async (t) => {
   const config = readConfig();
   const metadata = await discovery(config);
-  const clientId = await registerClient(config, metadata);
+  const clientId = config.syzelineClientId ??
+    await registerClient(config, metadata);
   await t.step(
     "OAuth challenge, discovery, and invalid credentials",
     async () => {
@@ -292,13 +293,34 @@ Deno.test("real local OAuth, MCP and two-user RLS", async (t) => {
         assert.deepEqual(
           listed.tools.map((tool) => object(tool, "Expected tool").name).sort(),
           [
+            "approve_shared_event",
+            "canonize_my_perception",
+            "canonize_shared_event",
             "correct_memory",
+            "correct_my_memory",
             "create_memory",
+            "create_my_memory",
+            "create_shared_event",
             "delete_memory",
+            "delete_my_memory",
+            "get_persona_context",
+            "list_event_perceptions",
             "list_memories",
+            "list_my_memories",
+            "list_shared_events",
             "ping",
             "promote_memory",
+            "promote_my_memory",
+            "read_persona_perception",
+            "read_shared_event",
+            "revoke_my_perception_share",
+            "revoke_shared_event_share",
             "search_memories",
+            "search_my_memories",
+            "share_my_perception",
+            "share_shared_event",
+            "update_shared_event",
+            "upsert_my_perception",
           ],
         );
         assert.equal(
@@ -804,7 +826,8 @@ Deno.test("real local OAuth, MCP and two-user RLS", async (t) => {
       const login = await passwordLogin(config, config.users.a);
       const plain = new McpClient(config, login);
       await plain.initialize();
-      await expectList(plain, {}, []);
+      const plainRead = await plain.toolResult("list_memories", {});
+      assert.equal(plainRead.isError, true);
       const plainWrite = await plain.toolResult("create_memory", {
         idempotency_key: "22222222-2222-4222-8222-222222222222",
         title: "Password-only write",

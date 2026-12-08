@@ -6,7 +6,7 @@ on:
       - "supabase/functions/charmaine-mcp/**"
       - ".github/workflows/charmaine-mcp.yml"
   push:
-    branches: [main]
+    branches: [main, constellia/multi-persona-v1]
     paths:
       - "supabase/functions/charmaine-mcp/**"
       - ".github/workflows/charmaine-mcp.yml"
@@ -27,5 +27,6 @@ jobs:
           deno-version: v2.9.8
       - run: deno task check
       - run: deno task test
+      - run: deno task test:auth
       - run: deno task lint
       - run: deno task fmt

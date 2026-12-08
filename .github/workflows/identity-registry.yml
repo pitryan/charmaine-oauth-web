@@ -1,0 +1,66 @@
+name: Multi-persona migration checks
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/rollbacks/**"
+      - "tests/identity-registry/**"
+      - "tools/staging/**"
+      - "tests/integration/fixtures.ts"
+      - "tests/integration/supabase/migrations/**"
+      - ".github/workflows/identity-registry.yml"
+  push:
+    branches: [main, constellia/multi-persona-v1]
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/rollbacks/**"
+      - "tests/identity-registry/**"
+      - "tools/staging/**"
+      - "tests/integration/fixtures.ts"
+      - "tests/integration/supabase/migrations/**"
+      - ".github/workflows/identity-registry.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: tests/identity-registry
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.8
+      - run: deno task check
+      - run: deno task lint
+      - run: deno task fmt
+      - run: deno task --config ../../tools/staging/deno.json check
+      - run: deno task --config ../../tools/staging/deno.json lint
+      - run: deno task --config ../../tools/staging/deno.json fmt
+      - run: deno task --config ../../tools/staging/deno.json test
+      # PostgreSQL runs in memory. No hosted credentials, network access during
+      # tests, linked Supabase project, database push, or deployment is used.
+      - run: deno task test
+
+  legacy-mcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: supabase/functions/charmaine-mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.8
+      - run: deno task check
+      - run: deno task lint
+      - run: deno task fmt
+      - run: deno task test
+      - run: deno task test:auth

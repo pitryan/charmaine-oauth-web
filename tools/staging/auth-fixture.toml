@@ -1,0 +1,12 @@
+project_id = "constellia-mentis-staging"
+
+# Fixture-only consent redirect, not a hosted login/consent UI.
+# No production URL, real client enrollment or dynamic public registration.
+[auth]
+site_url = "http://127.0.0.1:55430"
+enable_signup = false
+
+[auth.oauth_server]
+enabled = true
+authorization_url_path = "/oauth/consent"
+allow_dynamic_registration = false

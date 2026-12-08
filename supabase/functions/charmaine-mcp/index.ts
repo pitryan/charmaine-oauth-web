@@ -14,6 +14,8 @@ import { deleteMemory, deleteMemorySchema } from "./delete_memory.ts";
 import { listMemories, listMemoriesSchema } from "./list_memories.ts";
 import { promoteMemory, promoteMemorySchema } from "./promote_memory.ts";
 import { searchMemories, searchMemoriesSchema } from "./search_memories.ts";
+import { guardSyzelineLegacyTool } from "./legacy_guard.ts";
+import { registerPersonaReadTools } from "./persona_tools.ts";
 
 Deno.serve(
   pipeline(
@@ -21,7 +23,7 @@ Deno.serve(
       withOAuthProtectedResource(),
       withSupabase({ auth: "user" }),
     ],
-    async (req, { supabase }) => {
+    async (req, { supabase, jwtClaims }) => {
       const handler = createMcpHandler(() => {
         const server = new McpServer({
           name: "charmaine-mcp",
@@ -57,7 +59,12 @@ Deno.serve(
             inputSchema: searchMemoriesSchema,
             annotations: { readOnlyHint: true },
           },
-          (args) => searchMemories(supabase, args),
+          (args) =>
+            guardSyzelineLegacyTool(
+              supabase,
+              jwtClaims,
+              () => searchMemories(supabase, args),
+            ),
         );
 
         server.registerTool(
@@ -70,7 +77,12 @@ Deno.serve(
             inputSchema: listMemoriesSchema,
             annotations: { readOnlyHint: true },
           },
-          (args) => listMemories(supabase, args),
+          (args) =>
+            guardSyzelineLegacyTool(
+              supabase,
+              jwtClaims,
+              () => listMemories(supabase, args),
+            ),
         );
 
         server.registerTool(
@@ -89,7 +101,12 @@ Deno.serve(
               idempotentHint: true,
             },
           },
-          (args) => createMemory(supabase, args),
+          (args) =>
+            guardSyzelineLegacyTool(
+              supabase,
+              jwtClaims,
+              () => createMemory(supabase, args),
+            ),
         );
 
         server.registerTool(
@@ -110,7 +127,12 @@ Deno.serve(
               idempotentHint: true,
             },
           },
-          (args) => promoteMemory(supabase, args),
+          (args) =>
+            guardSyzelineLegacyTool(
+              supabase,
+              jwtClaims,
+              () => promoteMemory(supabase, args),
+            ),
         );
 
         server.registerTool(
@@ -129,7 +151,12 @@ Deno.serve(
               idempotentHint: false,
             },
           },
-          (args) => correctMemory(supabase, args),
+          (args) =>
+            guardSyzelineLegacyTool(
+              supabase,
+              jwtClaims,
+              () => correctMemory(supabase, args),
+            ),
         );
 
         server.registerTool(
@@ -146,9 +173,15 @@ Deno.serve(
               idempotentHint: true,
             },
           },
-          (args) => deleteMemory(supabase, args),
+          (args) =>
+            guardSyzelineLegacyTool(
+              supabase,
+              jwtClaims,
+              () => deleteMemory(supabase, args),
+            ),
         );
 
+        registerPersonaReadTools(server, { supabase, jwtClaims });
         return server;
       });
 

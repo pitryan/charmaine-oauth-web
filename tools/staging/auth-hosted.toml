@@ -1,0 +1,12 @@
+project_id = "constellia-mentis-staging"
+
+# Reference only: applied manually to staging on 5 December 2026.
+# Never push this configuration to another project.
+[auth]
+site_url = "https://constellia-mentis-staging-oauth.vercel.app"
+enable_signup = false
+
+[auth.oauth_server]
+enabled = true
+authorization_url_path = "/oauth/consent"
+allow_dynamic_registration = false

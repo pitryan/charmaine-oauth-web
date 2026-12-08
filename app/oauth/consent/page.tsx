@@ -18,19 +18,19 @@ export default function ConsentPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const id = new URLSearchParams(
-      window.location.search
-    ).get("authorization_id");
-
-    if (!id) {
-      setError("Tidak ada permintaan OAuth yang aktif.");
-      setLoading(false);
-      return;
-    }
-
-    setAuthorizationId(id);
-
     async function loadAuthorization() {
+      const id = new URLSearchParams(
+        window.location.search
+      ).get("authorization_id");
+
+      if (!id) {
+        setError("Tidak ada permintaan OAuth yang aktif.");
+        setLoading(false);
+        return;
+      }
+
+      setAuthorizationId(id);
+
       try {
         const supabase = createClient();
 
@@ -60,10 +60,8 @@ export default function ConsentPage() {
           redirectUri: data.redirect_uri,
           scopes: (data.scope || "").split(" ").filter(Boolean),
         });
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Gagal memuat izin."
-        );
+      } catch {
+        setError("Permintaan izin tidak valid atau sudah kedaluwarsa.");
       } finally {
         setLoading(false);
       }
@@ -93,10 +91,8 @@ export default function ConsentPage() {
       if (!data) throw new Error("Gagal memproses keputusan.");
 
       window.location.assign(data.redirect_url);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Terjadi kesalahan."
-      );
+    } catch {
+      setError("Keputusan tidak dapat diproses. Mulai ulang permintaan akses.");
       setWorking(false);
     }
   }
