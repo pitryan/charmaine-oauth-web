@@ -453,3 +453,133 @@ Deno.test("Step 5.1 & 5.2: legacy default-deny guard, per-persona private memori
     await db.close();
   }
 });
+
+Deno.test("Phase 1-2 compatibility: old Edge Function legacy paths work across Batch 1A -> binding -> Batch 1B", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(
+      `create role anon; create role authenticated; create role service_role bypassrls;
+      grant usage on schema public to public; create schema auth;
+      grant usage on schema auth to authenticated, anon, service_role;
+      create table auth.users(id uuid primary key);
+      create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $$;
+      create function auth.uid() returns uuid language sql stable as $$ select nullif(auth.jwt()->>'sub','')::uuid $$;
+      grant execute on all functions in schema auth to authenticated, anon, service_role;
+      alter default privileges in schema public grant all on tables to public,anon,authenticated,service_role;
+      alter default privileges in schema public grant execute on functions to public,anon,authenticated,service_role;`,
+    );
+    await db.exec(legacy);
+    await db.query("insert into auth.users values ($1),($2)", [subject, other]);
+    const seeded = makeMemories(subject, other);
+    await db.query(
+      "insert into charmaine_memories select * from jsonb_populate_recordset(null::charmaine_memories,$1::jsonb)",
+      [JSON.stringify(seeded)],
+    );
+
+    const setCaller = async (clientId: string, sub = subject) => {
+      await db.query("select set_config('request.jwt.claims',$1,false)", [
+        JSON.stringify({
+          iss: "https://auth.example.test",
+          sub,
+          client_id: clientId,
+          role: "authenticated",
+          aud: "authenticated",
+          exp: Math.floor(Date.now() / 1000) + 600,
+        }),
+      ]);
+    };
+    const asAuth = async <T>(fn: () => Promise<T>) => {
+      await db.exec("set role authenticated");
+      try {
+        return await fn();
+      } finally {
+        await db.exec("reset role");
+      }
+    };
+
+    // Apply Batch 1A (Steps 2..8.1) while old Edge Function is still running
+    for (const m of prior) await db.exec(m);
+    await setCaller("client-chatgpt-prod", subject);
+    const batch1aRead = await asAuth(() =>
+      db.query<{ memory_key: string }>(
+        "select memory_key from public.charmaine_memories",
+      )
+    );
+    assert.ok(batch1aRead.rows.length > 0);
+
+    // Critical Gate: bind Syzeline's production ChatGPT client BEFORE Batch 1B
+    await db.exec(
+      `insert into public.persona_client_bindings(issuer, client_id, surface_id) values
+        ('https://auth.example.test', 'client-chatgpt-prod', 'chatgpt'),
+        ('https://auth.example.test', 'client-antigravity-prod', 'antigravity');`,
+    );
+
+    // Apply Batch 1B (Step 5.1 guard + Step 5.2 persona_memories) BEFORE deploying new Edge Function
+    await db.exec(step51Migration);
+    await db.exec(step52Migration);
+
+    // Old Edge Function calls legacy table + RPCs directly as bound Syzeline -> MUST SUCCEED
+    await setCaller("client-chatgpt-prod", subject);
+    const batch1bRead = await asAuth(() =>
+      db.query<{ memory_key: string }>(
+        "select memory_key from public.charmaine_memories",
+      )
+    );
+    assert.equal(batch1bRead.rows.length, batch1aRead.rows.length);
+
+    await asAuth(() =>
+      db.query(
+        `insert into public.charmaine_memories (memory_key, title, memory_text, details)
+         values ('mem_compat_old_edge', 'Compat Test', 'Uji old Edge + new DB', $1::jsonb)`,
+        [
+          JSON.stringify({
+            memory_type: "event",
+            factual_core: ["Uji kompatibilitas old Edge + new DB."],
+            continuity_mode: "original_fiction",
+            temporal_precision: "unknown",
+            uncertain_fields: [],
+          }),
+        ],
+      )
+    );
+    const promoted = await asAuth(() =>
+      db.query<{ canon_status: string }>(
+        "select canon_status from public.promote_charmaine_memory('mem_compat_old_edge', 'Compat Test', 'JADIKAN CANON')",
+      )
+    );
+    assert.equal(promoted.rows[0]?.canon_status, "canon");
+
+    const corrected = await asAuth(() =>
+      db.query<{ canon_status: string }>(
+        "select canon_status from public.correct_charmaine_memory('mem_compat_old_edge', 'Compat Test', 'KOREKSI MEMORI', $1::jsonb)",
+        [JSON.stringify({ title: "Compat Test Revised" })],
+      )
+    );
+    assert.equal(corrected.rows[0]?.canon_status, "draft");
+
+    const deleted = await asAuth(() =>
+      db.query<{ memory_key: string }>(
+        "select memory_key from public.delete_charmaine_memory('mem_compat_old_edge', 'Compat Test Revised', 'HAPUS PERMANEN')",
+      )
+    );
+    assert.equal(deleted.rows[0]?.memory_key, "mem_compat_old_edge");
+
+    // Old Edge Function calls from non-Syzeline / unbound clients -> MUST FAIL CLOSED at DB layer
+    for (const deniedClient of ["client-antigravity-prod", "client-unbound"]) {
+      await setCaller(deniedClient, subject);
+      const deniedRead = await asAuth(() =>
+        db.query("select memory_key from public.charmaine_memories")
+      );
+      assert.equal(deniedRead.rows.length, 0);
+      await assert.rejects(() =>
+        asAuth(() =>
+          db.query(
+            "select * from public.delete_charmaine_memory('mem_none', 'None', 'HAPUS PERMANEN')",
+          )
+        )
+      );
+    }
+  } finally {
+    await db.close();
+  }
+});

@@ -31,21 +31,27 @@ Execute these checks before touching production schema or merging `main`:
    - `Charmaine local OAuth and RLS`
 2. **Create a verifiable database backup / PITR restore point** on `qagkpcxikmpsgisqkqsy`.
 3. **Run the read-only preflight script** [production_preflight_readonly.sql](../tools/staging/production_preflight_readonly.sql) against `qagkpcxikmpsgisqkqsy`:
-   - Confirm installed baseline migrations (`20261123000000`, `20261123010000`, `20261124000000`).
-   - **Inventory every active OAuth client** in `auth.oauth_clients` (`deleted_at is null`). Note that multiple legitimate ChatGPT/Syzeline `client_id` entries under the production issuer (`https://qagkpcxikmpsgisqkqsy.supabase.co/auth/v1`) can all bind to `surface_id = 'chatgpt'`.
-   - Record baseline `charmaine_memories` counts (`total_rows`, `perspective`, `canon_status`).
-   - Verify the **constraint compatibility audit** (query #5 in the preflight script) returns `0` across all checks. If any non-zero count appears, resolve the compatibility plan before Phase 3 migration (it does not block Phase 1–2 since `charmaine_memories` is not mutated).
+   - **Recorded Phase 0 snapshot (2026-12-08, read-only SQL Editor):**
+     - Baseline functions present: `charmaine_memory_semantics_valid`, `promote_charmaine_memory`, `correct_charmaine_memory`, `delete_charmaine_memory`.
+     - `supabase_migrations.schema_migrations` does **not** exist in production (initial baseline migrations `20261123`–`20261124` were applied directly via SQL Editor).
+     - `existing_multi_persona_tables`: `[]`.
+     - `charmaine_memories` snapshot: **117 total rows** (`107 canon`, `10 draft`, `0 archived`, `0 au`), `1` distinct owner, `117/117` `perspective = 'charmaine'`, `0` violations across the 11 compatibility checks. *(Note: 117 is a preflight snapshot only; recount and run full target-constraint + verifier checks at Phase 3 cutover.)*
+     - `auth.oauth_clients` inventory: `1` ChatGPT client (`0e58b0f7-14b0-4116-acac-ec777f87cef4`), `1` legacy Google/Gemini client (`70885750-5298-432f-94d4-8cdf0350c203`, **do not bind**), and `18` dynamically registered Google Antigravity clients (production Reina must pin `1` fixed `client_id` in `mcp_config.json` rather than allowing dynamic registration).
+   - **Transition security note:** Until Batch 1B (`20261208010000_guard_legacy_charmaine_memories.sql`) is applied, unbound non-ChatGPT OAuth clients are **not** yet blocked by Step 5.1 guards in production. Do not bulk-revoke existing OAuth clients without explicit verification and Pitryan's approval.
 4. **Confirm production OAuth client inventory with Pitryan:**
    - Exact list of `(issuer, client_id) -> surface_id` mappings for:
-     - `chatgpt` (`syzeline`) — **mandatory before Step 5.1 guard**
-     - `antigravity` (`reina`) — optional at initial cutover; can be bound immediately or right after
-     - `gemini` (`cryavelle`) — parked until Cryavelle's replacement client is decided
+     - `chatgpt` (`syzeline`): `0e58b0f7-14b0-4116-acac-ec777f87cef4` — **mandatory before Step 5.1 guard**
+     - `antigravity` (`reina`): 1 pinned & verified `client_id` — optional at initial cutover; can be bound immediately or right after
+     - `gemini` (`cryavelle`): parked until Cryavelle's replacement client is decided
 
 ---
 
 ## 3. Phase 1 — Ordered Additive Schema Rollout (Binding-Before-Guard Sequence)
 
-Apply migrations in **two sub-batches** separated by the OAuth binding registration step so Syzeline does not experience a lockout window. Before production execution, verify compatibility of the previous `charmaine-mcp` Edge Function running against the newly migrated database on staging (target: minimal/zero downtime, not an unproven assumption):
+**Explicit Migration Execution Procedure (No `supabase_migrations.schema_migrations`):**
+Because `supabase_migrations.schema_migrations` does not exist on `qagkpcxikmpsgisqkqsy`, execute **only** the 10 new multi-persona migration files (`20261202000000` through `20261208020000`) in exact order via SQL Editor (or a verified SQL runner). **Never** re-run the 3 baseline migrations (`20261123000000`, `20261123010000`, `20261124000000`), and never mark any migration as applied in a tracking table unless it was actually executed and verified.
+
+Apply migrations in **two sub-batches** separated by the OAuth binding registration step so Syzeline does not experience a lockout window. Old Edge Function (`main`) + new DB compatibility across Batch 1A -> binding -> Batch 1B is verified by automated PGlite tests in `persona_memories_and_legacy_guard_test.ts`:
 
 ### Batch 1A — Multi-Persona Foundation (Zero impact on legacy `charmaine_memories`)
 1. `20261202000000_persona_identities.sql`
@@ -131,6 +137,7 @@ If a legitimate Syzeline OAuth client was missed during Phase 0 inventory:
 
 ### Level 2 — Coordinated Edge Function + Guard Rollback
 - Revert the merge commit on `main` (or dispatch `deploy-charmaine-mcp.yml` from the last known good pre-Step 5.1 commit) to restore the previous `charmaine-mcp` Edge Function bundle **together with** `supabase/rollbacks/20261208010000_guard_legacy_charmaine_memories.sql` if reverting the Step 5.1 legacy guard.
+- **Non-Syzeline isolation precondition:** Before rolling back the Step 5.1 legacy guard (which restores pre-guard legacy RLS), ensure non-Syzeline OAuth clients/tokens that could access legacy endpoints are disabled first so legacy memories remain closed to non-Syzeline personas.
 
 ### Level 3 — Full Reverse Schema Rollback (Empty Multi-Persona Tables ONLY)
 **WARNING:** Full reverse schema rollback is **NOT a safe rollback path for a populated production database.** Every destructive rollback script enforces an atomic `ACCESS EXCLUSIVE` lock + empty-table / metadata precheck and will abort with SQLSTATE `55000` if rows exist. For populated production tables, use **forward-fix** or **Level 4 (PITR)** after exporting data.

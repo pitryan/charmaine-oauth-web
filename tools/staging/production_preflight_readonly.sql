@@ -12,11 +12,21 @@
 
 begin transaction read only;
 
--- 1. Installed Supabase schema migrations (last 20)
-select version, name
-from supabase_migrations.schema_migrations
-order by version desc
-limit 20;
+-- 1. Baseline functions in public schema (safe even when supabase_migrations.schema_migrations does not exist)
+select proname as baseline_function
+from pg_proc p
+join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public'
+  and proname in (
+    'charmaine_memory_semantics_valid',
+    'promote_charmaine_memory',
+    'correct_charmaine_memory',
+    'delete_charmaine_memory'
+  )
+order by proname asc;
+
+-- 1b. Check whether supabase_migrations.schema_migrations exists in this project
+select to_regclass('supabase_migrations.schema_migrations') is not null as has_schema_migrations_table;
 
 -- 2. Registered OAuth clients in Supabase Auth (metadata only; no secrets)
 --    Use these client IDs to verify every legitimate Syzeline / ChatGPT client
